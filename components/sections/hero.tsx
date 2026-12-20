@@ -10,6 +10,8 @@ export function Hero() {
     {/* Start the room download before hydration so the preloader never waits on it (React hoists these to head). */}
     <link rel="preload" href="/room/available.json" as="fetch" crossOrigin="anonymous" />
     <link rel="preload" href="/room/opt/room.glb" as="fetch" crossOrigin="anonymous" media="(min-width: 720px)" />
+    <link rel="preload" href="/room/opt/deskkit.glb" as="fetch" crossOrigin="anonymous" media="(min-width: 720px)" />
+    <link rel="preload" href="/room/opt/e92.glb" as="fetch" crossOrigin="anonymous" media="(min-width: 720px)" />
     <h1 className="sr-only">{HERO.lines.join(" ")}</h1>
     <p className="sr-only">{HERO.lead}</p>
     <RoomScene>

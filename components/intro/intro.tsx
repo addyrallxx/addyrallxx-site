@@ -26,7 +26,7 @@ declare global {
 const STITCH_END = 2.4; // s: the name is fully stitched by now if the room is ready
 const TAUT = 0.6; // s: dashes close into a solid thread, glow rises
 const OPEN = 1.25; // s: the aperture opens from the horizon
-const READY_WAIT = 6; // s: never hold the site longer than this
+const READY_WAIT = 3.4; // s: the stitch never holds longer; the poster shows and the room crossfades in when ready
 
 /** The opening overlay. */
 export function Intro() {
