@@ -80,9 +80,14 @@ export function RoomScene({ children }: { children?: ReactNode }) {
         // Tilt toward the notebook and fade the UI through the first 0.8 viewport heights.
         const hero = el.closest("section") ?? el;
         gsap.registerPlugin(ScrollTrigger);
+        let lastFade = -1;
         trigger = ScrollTrigger.create({
           trigger: hero, start: "top top", end: () => "+=" + innerHeight * 0.8, scrub: 0.6,
-          onUpdate: self => { eng.setScroll(self.progress); el.style.setProperty("--room-fade", String(1 - Math.min(1, self.progress * 1.6))); },
+          onUpdate: self => {
+            eng.setScroll(self.progress);
+            const fade = +(1 - Math.min(1, self.progress * 1.6)).toFixed(3);
+            if (Math.abs(fade - lastFade) > 0.004) { lastFade = fade; el.style.setProperty("--room-fade", String(fade)); }
+          },
         });
       }).catch(() => { /* The poster remains visible if the engine cannot initialize. */ });
     };

@@ -142,19 +142,44 @@ export function createWindowLayer(lowPower: boolean) {
   const cityProc = layer(city, 8, 1, -1.4, 0.85, -1.2, "city");
   group.add(cityProc); procedural.push(cityProc);
 
-  // Dust motes drifting in the window light (kept in both procedural and photoreal modes).
+  // Dust motes drifting in the window light (GPU vertex shader: zero per-frame CPU or buffer upload cost).
   const N = 28;
   const base = new Float32Array(N * 3);
   const ph = new Float32Array(N);
   const dr = rng(5);
   for (let i = 0; i < N; i++) { base[i * 3] = -1.7 + dr() * 1.6; base[i * 3 + 1] = 0.9 + dr() * 1.4; base[i * 3 + 2] = 0.1 + dr() * 1.5; ph[i] = dr() * 6.28; }
-  const pos = new Float32Array(base);
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: PALE, size: 0.012, transparent: true, opacity: 0.55, depthWrite: false }));
+  geo.setAttribute("position", new THREE.BufferAttribute(base, 3));
+  geo.setAttribute("aPhase", new THREE.BufferAttribute(ph, 1));
+  const dustMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(PALE) } },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      uniform float uTime;
+      void main() {
+        vec3 p = position;
+        p.x += sin(uTime * 0.15 + aPhase) * 0.08;
+        p.y += sin(uTime * 0.11 + aPhase * 2.0) * 0.06;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = max(1.0, 22.0 / max(0.5, -mv.z));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        if (d > 0.5) discard;
+        gl_FragColor = vec4(uColor, 0.55);
+      }
+    `,
+  });
+  const dust = new THREE.Points(geo, dustMat);
   dust.name = "dust";
   if (!lowPower) group.add(dust);
-  else { geo.dispose(); dust.material.dispose(); }
+  else { geo.dispose(); dustMat.dispose(); }
 
   // Probe public/room/backdrop/; swap in all 5 layers only if the whole set is present.
   let disposed = false;
@@ -238,11 +263,7 @@ export function createWindowLayer(lowPower: boolean) {
   let twinkle = 0;
   /** Per-frame: clouds/twinkle, motes float, and parallax plane offsets (zero allocations). */
   const update = (dt: number, t: number, parX = 0, parY = 0) => {
-    for (let i = 0; !lowPower && i < N; i++) {
-      pos[i * 3] = base[i * 3] + Math.sin(t * 0.15 + ph[i]) * 0.08;
-      pos[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.11 + ph[i] * 2) * 0.06;
-    }
-    if (!lowPower) geo.attributes.position.needsUpdate = true;
+    if (!lowPower) dustMat.uniforms.uTime.value = t;
 
     if (usingReal) {
       if (twinkleMat) twinkleMat.uniforms.uTime.value = t;

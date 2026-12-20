@@ -60,7 +60,7 @@
   .chrome :focus-visible { outline-color: #DF855D; }
   .chrome-top { position: absolute; left: var(--gutter); right: var(--gutter); display: flex; align-items: center; justify-content: space-between; }
   /* Floating navbar reference: Aceternity, adapted to the existing editorial rail. */
-  .chrome-top { top: var(--gutter); min-height: 64px; padding: 6px 8px 6px 24px; gap: 24px; color: #F3F4F2; background: rgb(36 35 41 / .78); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid rgb(190 207 212 / .16); border-radius: 18px; isolation: isolate; }
+  .chrome-top { top: var(--gutter); min-height: 64px; padding: 6px 8px 6px 24px; gap: 24px; color: #F3F4F2; background: rgb(36 35 41 / .90); border: 1px solid rgb(190 207 212 / .16); border-radius: 18px; isolation: isolate; }
   .chrome-top a, .chrome-top button { color: #F3F4F2; }
   .chrome-top::before { content: none; }
   .chrome-top a, .chrome-top button { text-shadow: none; font-size: 15px; min-height: 48px; }

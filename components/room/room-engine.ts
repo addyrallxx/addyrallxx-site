@@ -50,7 +50,7 @@ const TABLET_SHELF_POS = { x: 1.60, z: 0.17, rotY: -0.18 };
 const NOTEBOOK_DESK_POS = { x: 0.41, z: 0.53 };
 const MAT_DESK_POS = { x: 0.82, z: 0.50 };
 const KB_DESK_POS = { x: 0.72, z: 0.51 };
-const MOUSE_DESK_POS = { x: 1.08, z: 0.51 };
+const MOUSE_DESK_POS = { x: 1.04, z: 0.51 };
 const V2_HOTSPOT_ANCHORS: Partial<Record<RoomHotspotId, Vec3>> = {
   e92: [E92_DESK_POS.x, 0.84, E92_DESK_POS.z],
   puzzled: [PUZZLED_SHELF_POS.x, 1.66, PUZZLED_SHELF_POS.z],
@@ -126,6 +126,136 @@ function rgbZonePhase(name: string): { phase: number; period: number; scale: num
   if (name === "rgb_ram") return { phase: -0.5, period: 8, scale: 1.0 };
   if (name === "rgb_edge") return { phase: -0.75, period: 8, scale: 1.0 };
   return { phase: 0, period: 12, scale: 1.0 };
+}
+
+/** Return the exact lowest world-space vertex Y across a subtree (avoids AABB inflation on steered/cambered wheels). */
+function minWorldVertexY(root: THREE.Object3D): number {
+  const v = new THREE.Vector3();
+  let minY = Infinity;
+  root.traverse(n => {
+    const mesh = n as THREE.Mesh;
+    const pos = mesh.isMesh ? mesh.geometry?.attributes?.position : undefined;
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y < minY) minY = v.y;
+    }
+  });
+  return minY;
+}
+
+/** Bake a soft top-down AO contact shadow canvas texture from the car's silhouette and 4 actual tyre contact patches. */
+function buildE92ShadowTexture(e92: THREE.Object3D, deskTop: number): { tex: THREE.CanvasTexture; w: number; l: number; cx: number; cz: number } {
+  e92.updateMatrixWorld(true);
+  const invRoot = new THREE.Matrix4().copy(e92.matrixWorld).invert();
+  const v = new THREE.Vector3();
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  const bodyPts: [number, number][] = [];
+  e92.traverse(n => {
+    const mesh = n as THREE.Mesh;
+    const pos = mesh.isMesh ? mesh.geometry?.attributes?.position : undefined;
+    if (!pos || mesh.name === "angel_halos") return;
+    const mat = new THREE.Matrix4().multiplyMatrices(invRoot, mesh.matrixWorld);
+    // Stride to keep bake under ~6 ms while accurately tracing the full E92 body silhouette.
+    const step = Math.max(1, Math.floor(pos.count / 900));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mat);
+      if (v.x < minX) minX = v.x;
+      if (v.x > maxX) maxX = v.x;
+      if (v.z < minZ) minZ = v.z;
+      if (v.z > maxZ) maxZ = v.z;
+      bodyPts.push([v.x, v.z]);
+    }
+  });
+  const carW = Math.max(0.05, maxX - minX);
+  const carL = Math.max(0.05, maxZ - minZ);
+  const padX = carW * 0.24, padZ = carL * 0.16;
+  const fullW = carW + padX * 2, fullL = carL + padZ * 2;
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const x0 = cx - fullW / 2, z0 = cz - fullL / 2;
+
+  const S = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = S; canvas.height = S;
+  const ctx = canvas.getContext("2d")!;
+  const toU = (lx: number) => ((lx - x0) / fullW) * S;
+  const toV = (lz: number) => ((lz - z0) / fullL) * S;
+
+  // Pass 1: silhouette mask on an offscreen buffer.
+  const sil = document.createElement("canvas");
+  sil.width = S; sil.height = S;
+  const sctx = sil.getContext("2d")!;
+  sctx.fillStyle = "#000000";
+  const rPt = Math.max(5, S * 0.018);
+  for (let i = 0; i < bodyPts.length; i++) {
+    const px = toU(bodyPts[i][0]), py = toV(bodyPts[i][1]);
+    sctx.fillRect(px - rPt, py - rPt, rPt * 2, rPt * 2);
+  }
+
+  // Soft wide ambient bounce under the whole chassis.
+  ctx.save();
+  ctx.filter = "blur(26px)";
+  ctx.globalAlpha = 0.42;
+  ctx.drawImage(sil, 0, 0);
+  // Tighter darker core shadow directly beneath the sills and bumpers.
+  ctx.filter = "blur(10px)";
+  ctx.globalAlpha = 0.56;
+  ctx.drawImage(sil, 0, 0);
+  ctx.restore();
+
+  // Pass 2: dark contact occlusion ellipses directly under each of the 4 actual tyre contact patches.
+  const wNames = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"];
+  wNames.forEach(wn => {
+    const w = e92.getObjectByName(wn);
+    if (!w) return;
+    let sx = 0, sz = 0, cnt = 0;
+    const band = 0.008;
+    const wMat = new THREE.Matrix4().multiplyMatrices(invRoot, w.matrixWorld);
+    const wWorld = new THREE.Vector3();
+    const wLocal = new THREE.Vector3();
+    w.traverse(ch => {
+      const mesh = ch as THREE.Mesh;
+      const pos = mesh.isMesh ? mesh.geometry?.attributes?.position : undefined;
+      if (!pos) return;
+      for (let i = 0; i < pos.count; i++) {
+        wWorld.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        if (wWorld.y <= deskTop + band) {
+          wLocal.fromBufferAttribute(pos, i).applyMatrix4(wMat);
+          sx += wLocal.x; sz += wLocal.z; cnt++;
+        }
+      }
+    });
+    if (!cnt) return;
+    const wx = toU(sx / cnt), wz = toV(sz / cnt);
+    const rx = (0.042 / fullW) * S;
+    const rz = (0.056 / fullL) * S;
+    // Soft tyre penumbra
+    const g = ctx.createRadialGradient(wx, wz, rx * 0.15, wx, wz, Math.max(rx, rz));
+    g.addColorStop(0, "rgba(0,0,0,0.92)");
+    g.addColorStop(0.55, "rgba(0,0,0,0.52)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.save();
+    ctx.translate(wx, wz);
+    ctx.scale(rx / Math.max(rx, rz), rz / Math.max(rx, rz));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(rx, rz), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  const worldScale = e92.getWorldScale(new THREE.Vector3());
+  return {
+    tex,
+    w: fullW * worldScale.x,
+    l: fullL * worldScale.z,
+    cx: cx * worldScale.x,
+    cz: cz * worldScale.z,
+  };
 }
 
 /** Soft white radial sprite texture (halo around the angel eyes, light pool on the mat). */
@@ -651,9 +781,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const tmpC = new THREE.Color();
   const TAG_AMP = (2 * Math.PI) / 180;
   const TAG_OMEGA = (Math.PI * 2) / 3.5;
-  let monTimer = 0.066;
+  let monTimer = 0.25;
   let pcTimer = 6;
   let t = 0;
+  let isGliding = false;
+  let scrollBusyUntil = 0;
   const idle = (dt: number) => {
     t += dt;
     if (wake < 1 && document.documentElement.dataset.intro !== "running") { wake = Math.min(1, wake + dt / 2); setWake(wake * wake); }
@@ -701,13 +833,15 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const tg = tags[i];
       tg.obj.rotation.z = tg.baseZ + Math.sin(t * TAG_OMEGA + tg.phase) * TAG_AMP;
     }
+    // Defer heavy 2560x1080 canvas + mipmap texture uploads during active camera glides or scroll.
+    const busy = isGliding || performance.now() < scrollBusyUntil;
     monTimer -= dt;
-    if (monTimer <= 0) {
-      monTimer = 0.066;
+    if (!busy && monTimer <= 0) {
+      monTimer = 0.45;
       drawMonitor(t); monitorTex.needsUpdate = true;
     }
     pcTimer -= dt;
-    if (pcTimer <= 0) {
+    if (!busy && pcTimer <= 0) {
       pcTimer = 6 + Math.random() * 3;
       cpuTemp = 36 + Math.floor(Math.random() * 9);
       drawPcScreen(); pcScreenTex.needsUpdate = true;
@@ -769,13 +903,14 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const flyRig = (c: Cam, dur: number, done?: () => void) => {
     gsap.killTweensOf(rig);
     gsap.killTweensOf(arcTween);
-    if (dur <= 0) { Object.assign(rig, toRig(c)); apply(); invalidate(); done?.(); return; }
+    if (dur <= 0) { isGliding = false; Object.assign(rig, toRig(c)); apply(); invalidate(); done?.(); return; }
     const start = { ...rig };
     const end = toRig(c);
     const dist = Math.hypot(end.px - start.px, end.py - start.py, end.pz - start.pz);
     const liftY = Math.min(0.14, dist * 0.06);
     const pullZ = Math.min(0.18, dist * 0.05);
     arcTween.p = 0;
+    isGliding = true;
     gsap.to(arcTween, {
       p: 1,
       duration: dur,
@@ -792,7 +927,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         rig.fov = start.fov + (end.fov - start.fov) * p;
         invalidate();
       },
-      onComplete: () => { Object.assign(rig, end); invalidate(); done?.(); },
+      onComplete: () => { isGliding = false; Object.assign(rig, end); invalidate(); done?.(); },
     });
   };
   const still = o.staticMode;
@@ -897,7 +1032,50 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const up = shell.getObjectByName("UpperShelf"), lo = shell.getObjectByName("LowerShelf"), dk = shell.getObjectByName("StandingDesk");
       if (up) shelfTop = box.setFromObject(up).max.y;
       if (lo) shelfLowerTop = box.setFromObject(lo).max.y;
-      if (dk) deskTop = box.setFromObject(dk).max.y;
+      if (dk) {
+        box.setFromObject(dk);
+        deskTop = box.max.y;
+        // High-definition 2048x2048 walnut PBR desktop overlay; also covers stale baked prop shadow marks.
+        const prevWalnut = scene.getObjectByName("walnut_desk_top") as THREE.Mesh | undefined;
+        if (prevWalnut) { prevWalnut.removeFromParent(); disposeTree(prevWalnut); }
+        const deskW = box.max.x - box.min.x, deskD = box.max.z - box.min.z;
+        const dCx = (box.min.x + box.max.x) / 2, dCz = (box.min.z + box.max.z) / 2;
+        const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
+        const wLoader = new THREE.TextureLoader();
+        const wAlbedo = wLoader.load("/room/walnut-albedo-2048.webp", () => invalidate());
+        const wNormal = wLoader.load("/room/walnut-normal-2048.webp", () => invalidate());
+        const wRough = wLoader.load("/room/walnut-rough-2048.webp", () => invalidate());
+        wAlbedo.colorSpace = THREE.SRGBColorSpace;
+        wNormal.colorSpace = THREE.NoColorSpace;
+        wRough.colorSpace = THREE.NoColorSpace;
+        [wAlbedo, wNormal, wRough].forEach(tx => {
+          tx.anisotropy = maxAniso;
+          tx.generateMipmaps = true;
+          tx.minFilter = THREE.LinearMipmapLinearFilter;
+          tx.magFilter = THREE.LinearFilter;
+          tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+        });
+        const walnutMat = new THREE.MeshPhysicalMaterial({
+          map: wAlbedo,
+          normalMap: wNormal,
+          normalScale: new THREE.Vector2(0.75, 0.75),
+          roughnessMap: wRough,
+          roughness: 1.0,
+          metalness: 0.03,
+          clearcoat: 0.34,
+          clearcoatRoughness: 0.24,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        walnutMat.name = "walnut_desk_top";
+        const walnutMesh = new THREE.Mesh(new THREE.PlaneGeometry(deskW - 0.002, deskD - 0.002), walnutMat);
+        walnutMesh.name = "walnut_desk_top";
+        walnutMesh.rotation.x = -Math.PI / 2;
+        walnutMesh.position.set(dCx, deskTop + 0.00018, dCz);
+        walnutMesh.renderOrder = 0;
+        scene.add(walnutMesh);
+      }
 
       // Move Puzzled display to the left side of the lower shelf, clear of the TotalTex hang tags.
       const puzzled = shell.getObjectByName("obj_puzzled");
@@ -964,28 +1142,48 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       });
       pieces.e92.updateMatrixWorld(true);
       box.setFromObject(pieces.e92);
-      const wBox = new THREE.Box3();
-      const tmpBox = new THREE.Box3();
+      // Compute actual lowest world-space tyre vertex Y (not AABB corners, which float when steered/cambered).
+      let minY = Infinity;
       ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].forEach(wn => {
         const w = pieces.e92!.getObjectByName(wn);
-        if (w) { tmpBox.setFromObject(w); wBox.union(tmpBox); }
+        if (w) {
+          const wy = minWorldVertexY(w);
+          if (wy < minY) minY = wy;
+        }
       });
-      const minY = wBox.isEmpty() ? box.min.y : wBox.min.y;
+      if (!Number.isFinite(minY)) minY = box.min.y;
+      const seatedY = deskTop + 0.00018;
       pieces.e92.position.set(
         E92_DESK_POS.x - (box.min.x + box.max.x) / 2,
-        deskTop - minY,
+        seatedY - minY,
         E92_DESK_POS.z - (box.min.z + box.max.z) / 2
       );
-      // Soft dark contact shadow plane aligned under the tyres to eliminate any floating illusion.
-      scene.getObjectByName("e92_contact_shadow")?.removeFromParent();
-      const shTex = radialTex();
-      const shMat = new THREE.MeshBasicMaterial({ map: shTex, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false });
-      const shPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.56), shMat);
+      pieces.e92.updateMatrixWorld(true);
+      // Baked soft AO contact shadow rendered from the E92 silhouette plus dark tyre contact patches.
+      const prevSh = scene.getObjectByName("e92_contact_shadow") as THREE.Mesh | undefined;
+      if (prevSh) { prevSh.removeFromParent(); disposeTree(prevSh); }
+      const shData = buildE92ShadowTexture(pieces.e92, seatedY);
+      const shMat = new THREE.MeshBasicMaterial({
+        map: shData.tex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      const shPlane = new THREE.Mesh(new THREE.PlaneGeometry(shData.w, shData.l), shMat);
       shPlane.name = "e92_contact_shadow";
       shPlane.rotation.order = "YXZ";
       shPlane.rotation.y = pieces.e92.rotation.y;
       shPlane.rotation.x = -Math.PI / 2;
-      shPlane.position.set(E92_DESK_POS.x, deskTop + 0.0008, E92_DESK_POS.z);
+      const cosR = Math.cos(pieces.e92.rotation.y), sinR = Math.sin(pieces.e92.rotation.y);
+      shPlane.position.set(
+        pieces.e92.position.x + shData.cx * cosR + shData.cz * sinR,
+        seatedY + 0.00025,
+        pieces.e92.position.z - shData.cx * sinR + shData.cz * cosR
+      );
       shPlane.renderOrder = 1;
       scene.add(shPlane);
       // Polished BBS wheels, chrome and clear-coated paint need something to reflect: a small PMREM studio
@@ -1392,7 +1590,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     live,
     frame: () => frame,
     flyTo, panTo,
-    setScroll: s => { scroll = s; invalidate(); },
+    setScroll: s => {
+      if (Math.abs(s - scroll) > 0.0005) scrollBusyUntil = performance.now() + 200;
+      scroll = s;
+      // Pause WebGL draws immediately once the hero has scrolled completely out of view.
+      if (s < 0.995) invalidate();
+    },
     setVisible: v => { visible = v; if (v && !live) invalidate(); sync(); },
     dispose: () => {
       disposed = true;

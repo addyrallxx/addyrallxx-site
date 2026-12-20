@@ -33,14 +33,26 @@ export function OtherThings() {
     let rafId = 0;
     let current = 0;
     let target = 0;
+    let cachedDocTop = 0;
+
+    const recalcDocTop = () => {
+      cachedDocTop = el.getBoundingClientRect().top + window.scrollY;
+    };
 
     const measure = () => {
       const vh = window.innerHeight;
       const mobile = window.innerWidth < 720;
       const startTop = vh * 0.88;
       const travel = mobile ? 320 : 520;
-      const raw = Math.max(0, Math.min(1, (startTop - el.getBoundingClientRect().top) / travel));
+      // Avoid per-scroll getBoundingClientRect() layout thrash by reading cached document top.
+      const liveTop = cachedDocTop - window.scrollY;
+      const raw = Math.max(0, Math.min(1, (startTop - liveTop) / travel));
       target = easeInOutQuad(raw);
+    };
+
+    const onResize = () => {
+      recalcDocTop();
+      schedule();
     };
 
     const tick = () => {
@@ -74,18 +86,22 @@ export function OtherThings() {
     };
 
     // Snap initial state immediately so the fold starts clean on first paint.
+    recalcDocTop();
     measure();
     current = target;
     el.style.setProperty("--p", current.toFixed(4));
 
+    const ro = new ResizeObserver(() => recalcDocTop());
+    ro.observe(document.body);
     window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     mq.addEventListener("change", onMotionChange);
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      ro.disconnect();
       window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", onResize);
       mq.removeEventListener("change", onMotionChange);
     };
   }, []);
