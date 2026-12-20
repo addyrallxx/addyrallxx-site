@@ -34,10 +34,9 @@ export function AlongsideSchool() {
         if (title) {
           gsap.fromTo(
             title,
-            { yPercent: 105, opacity: 0.15 },
+            { yPercent: 105 },
             {
               yPercent: 0,
-              opacity: 1,
               ease: "none",
               scrollTrigger: {
                 trigger: row,
@@ -53,10 +52,9 @@ export function AlongsideSchool() {
         if (line) {
           gsap.fromTo(
             line,
-            { y: mobile ? 14 : 26, opacity: 0.15 },
+            { y: mobile ? 14 : 26 },
             {
               y: mobile ? -4 : -8,
-              opacity: 1,
               ease: "none",
               scrollTrigger: {
                 trigger: row,

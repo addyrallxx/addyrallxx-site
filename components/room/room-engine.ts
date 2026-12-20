@@ -2,6 +2,7 @@
 // three stays out of the first bundle. No React state is touched per frame; hotspot buttons are moved by
 // writing style.transform directly. Greybox renders first, optional GLBs swap in progressively.
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { gsap } from "gsap";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -20,6 +21,7 @@ export type EngineOpts = {
   lowPower: boolean;
   isVisible: () => boolean;
   onPick: (id: RoomHotspotId) => void;
+  onHome?: () => void;
 };
 export type RoomEngine = {
   live: boolean;
@@ -40,22 +42,28 @@ type Rig = { px: number; py: number; pz: number; tx: number; ty: number; tz: num
 type Cam = { pos: Vec3; target: Vec3; fov: number };
 const NB_TARGET: Vec3 = [0.41, 0.76, 0.53];
 
-// v2/v4 layout positions (backlog r4) until lib/room/manifest.ts is updated by the owner.
+// v5 layout positions (backlog r5).
 const E92_DESK_POS = { x: 0.08, z: 0.36, rotY: -0.95, scaleMul: 2.05, steerRad: (18 * Math.PI) / 180 };
-const TABLET_SHELF_POS = { x: 1.56, z: 0.14, rotY: -0.22 };
+const PUZZLED_SHELF_POS = { x: 0.03, z: 0.11 };
+const TOTALTEX_SHELF_POS = { x: 0.62, z: 0.14 };
+const TABLET_SHELF_POS = { x: 1.60, z: 0.17, rotY: -0.18 };
 const NOTEBOOK_DESK_POS = { x: 0.41, z: 0.53 };
 const MAT_DESK_POS = { x: 0.82, z: 0.50 };
 const KB_DESK_POS = { x: 0.72, z: 0.51 };
 const MOUSE_DESK_POS = { x: 1.08, z: 0.51 };
 const V2_HOTSPOT_ANCHORS: Partial<Record<RoomHotspotId, Vec3>> = {
-  e92: [E92_DESK_POS.x, 0.88, E92_DESK_POS.z],
-  fittrack: [TABLET_SHELF_POS.x, 1.74, TABLET_SHELF_POS.z],
+  e92: [E92_DESK_POS.x, 0.84, E92_DESK_POS.z],
+  puzzled: [PUZZLED_SHELF_POS.x, 1.66, PUZZLED_SHELF_POS.z],
+  totaltex: [TOTALTEX_SHELF_POS.x, 1.66, TOTALTEX_SHELF_POS.z],
+  fittrack: [TABLET_SHELF_POS.x, 1.70, TABLET_SHELF_POS.z],
   notebook: [NOTEBOOK_DESK_POS.x, 0.86, NOTEBOOK_DESK_POS.z],
 };
 const V2_CAMERA_OVERRIDES: Partial<Record<RoomHotspotId, RoomCamera>> = {
   // Shift target slightly right so the E92 stays in the left half, opposite the right-side card.
-  e92: { pos: [-0.02, 1.04, 1.06], target: [E92_DESK_POS.x + 0.14, 0.83, E92_DESK_POS.z], fov: 38 },
-  fittrack: { pos: [1.50, 1.66, 0.90], target: [TABLET_SHELF_POS.x, 1.66, TABLET_SHELF_POS.z], fov: 38 },
+  e92: { pos: [-0.02, 1.04, 1.06], target: [E92_DESK_POS.x + 0.14, 0.82, E92_DESK_POS.z], fov: 38 },
+  puzzled: { pos: [PUZZLED_SHELF_POS.x, 1.66, 0.82], target: [PUZZLED_SHELF_POS.x, 1.65, PUZZLED_SHELF_POS.z], fov: 38 },
+  totaltex: { pos: [TOTALTEX_SHELF_POS.x, 1.68, 1.15], target: [TOTALTEX_SHELF_POS.x + 0.06, 1.63, TOTALTEX_SHELF_POS.z], fov: 38 },
+  fittrack: { pos: [TABLET_SHELF_POS.x - 0.06, 1.72, 0.88], target: [TABLET_SHELF_POS.x, 1.69, TABLET_SHELF_POS.z], fov: 38 },
   notebook: { pos: [0.41, 1.24, 1.04], target: [NOTEBOOK_DESK_POS.x, 0.76, NOTEBOOK_DESK_POS.z], fov: 40 },
 };
 
@@ -83,7 +91,8 @@ function sampleRgbPalette(norm: number, out: THREE.Color) {
   const f = n * RGB_STOPS.length;
   const i0 = Math.floor(f) % RGB_STOPS.length;
   const i1 = (i0 + 1) % RGB_STOPS.length;
-  const k = f - Math.floor(f);
+  const lin = f - Math.floor(f);
+  const k = lin * lin * (3 - 2 * lin);
   const a = RGB_STOPS[i0], b = RGB_STOPS[i1];
   let dh = b.h - a.h;
   if (dh > 0.5) dh -= 1;
@@ -106,7 +115,8 @@ function rgbZonePhase(name: string): { phase: number; period: number; scale: num
   if (name === "rgb_lamp") return { phase: 0.0, period: 12, scale: 0.55 };
   if (name.startsWith("rgb_keys_c")) {
     const col = Number(name.slice(10)) || 0;
-    return { phase: -(col / 16), period: 1.6, scale: 1.35 };
+    // Gentle 4.5 s wave left to right with smooth eased falloff across ~5 columns.
+    return { phase: -(col / 16), period: 4.5, scale: 1.25 };
   }
   const idx = PC_WAVE_ORDER.indexOf(name);
   if (idx >= 0) return { phase: -(idx / PC_WAVE_ORDER.length), period: 6.4, scale: 1.2 };
@@ -301,8 +311,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Monitor screen: OLED Claude Code style chat box + blinking caret + cycling prompt + macOS dock wave.
   const mc = document.createElement("canvas");
-  const monitorScale = o.lowPower ? 1 : 2;
-  mc.width = 1024 * monitorScale; mc.height = 430 * monitorScale;
+  mc.width = o.lowPower ? 1280 : 2560; mc.height = o.lowPower ? 540 : 1080;
+  const monSx = mc.width / 1024, monSy = mc.height / 430;
   const mx = mc.getContext("2d")!;
   const MON_PROMPTS = [
     "Show me how Puzzled grew to 20k users",
@@ -359,7 +369,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   };
   const DOCK_APPS = ["claude", "codex", "gemini", "muse", "blender", "figma", "code"];
   const drawMonitor = (timeSec = 0) => {
-    mx.setTransform(monitorScale, 0, 0, monitorScale, 0, 0);
+    mx.setTransform(monSx, 0, 0, monSy, 0, 0);
     mx.fillStyle = "#000000"; mx.fillRect(0, 0, 1024, 430); // OLED: true black, unlit pixels
 
     // Subtle top window indicator line.
@@ -417,7 +427,14 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   drawMonitor(0);
   const monitorTex = new THREE.CanvasTexture(mc);
   monitorTex.colorSpace = THREE.SRGBColorSpace;
+  monitorTex.generateMipmaps = true;
+  monitorTex.minFilter = THREE.LinearMipmapLinearFilter;
+  monitorTex.magFilter = THREE.LinearFilter;
   monitorTex.anisotropy = 8;
+  // Redraw monitor once web fonts finish loading so text renders sharply.
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    void document.fonts.ready.then(() => { if (!disposed) { drawMonitor(t); monitorTex.needsUpdate = true; invalidate(); } });
+  }
 
   // PC AIO LCD screen: compact CPU/GPU temperature readout canvas.
   const pcC = document.createElement("canvas");
@@ -440,8 +457,23 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const pcScreenTex = new THREE.CanvasTexture(pcC);
   pcScreenTex.colorSpace = THREE.SRGBColorSpace;
 
+  // iPad FitTrack screen crossfade state (full-res 1668x2388 WebPs, crossfade every 6 s via ShaderMaterial).
+  let ipadShader: THREE.ShaderMaterial | null = null;
+  let ipadTexs: THREE.Texture[] = [];
+  const IPAD_URLS = ["/work-media/fittrack-ipad-1.webp", "/work-media/fittrack-ipad-2.webp", "/work-media/fittrack-ipad-3.webp"];
+  const IPAD_HOLD_S = 6.0;
+  const IPAD_FADE_S = 0.9;
+
   /** Attach the canvases and images to the named screen materials before revealing the room. */
   const applyScreens = async () => {
+    const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
+    const tuneTex = (tx: THREE.Texture, isColor: boolean) => {
+      tx.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tx.anisotropy = maxAniso;
+      tx.generateMipmaps = true;
+      tx.minFilter = THREE.LinearMipmapLinearFilter;
+      tx.magFilter = THREE.LinearFilter;
+    };
     const mon = screenMats.get("screen_monitor");
     if (mon) { mon.map = monitorTex; mon.color.setScalar(wake); (mon as THREE.MeshStandardMaterial).emissive?.set(0x000000); mon.toneMapped = false; mon.needsUpdate = true; }
     const pcM = screenMats.get("screen_pc");
@@ -458,10 +490,87 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     }
     const loader = new THREE.TextureLoader();
     const imgs: [string, string][] = [["screen_phone", "/work-media/handled-shot-1.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"], ["screen_puzzled", "/puzzled/poster.webp"]];
-    await Promise.allSettled(imgs.map(async ([name, url]) => {
-      const material = screenMats.get(name);
-      if (material) setScreenImage(material as THREE.MeshBasicMaterial, await loader.loadAsync(url));
-    }));
+    await Promise.allSettled([
+      ...imgs.map(async ([name, url]) => {
+        const material = screenMats.get(name);
+        if (material) {
+          const tx = await loader.loadAsync(url);
+          tuneTex(tx, true);
+          setScreenImage(material as THREE.MeshBasicMaterial, tx);
+        }
+      }),
+      // Desk notebook front cover at full 2048 px resolution from public/notebook/pages/front.webp.
+      (async () => {
+        const nb = pieces.deskkit?.getObjectByName("notebook");
+        if (!nb) return;
+        const nbTex = await loader.loadAsync("/notebook/pages/front.webp");
+        nbTex.flipY = false;
+        tuneTex(nbTex, true);
+        nb.traverse(n => {
+          const mesh = n as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach(m => {
+            const sm = m as THREE.MeshStandardMaterial;
+            if (sm.name === "notebook_front_cover") {
+              sm.map = nbTex;
+              sm.color.set(0xffffff);
+              sm.roughness = 0.68;
+              sm.needsUpdate = true;
+            }
+          });
+        });
+      })(),
+      // FitTrack iPad crossfading full-resolution textures.
+      (async () => {
+        if (!pieces.ipad) return;
+        const loaded = await Promise.all(IPAD_URLS.map(u => loader.loadAsync(u)));
+        loaded.forEach(tx => {
+          tx.flipY = false;
+          tuneTex(tx, true);
+        });
+        ipadTexs = loaded;
+        ipadShader = new THREE.ShaderMaterial({
+          uniforms: { uA: { value: loaded[0] }, uB: { value: loaded[1] }, uMix: { value: 0 } },
+          vertexShader: "varying vec2 vUv;\nvoid main() {\n  vUv = uv;\n  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n}",
+          fragmentShader: "uniform sampler2D uA;\nuniform sampler2D uB;\nuniform float uMix;\nvarying vec2 vUv;\nvoid main() {\n  vec4 ca = texture2D(uA, vUv);\n  vec4 cb = texture2D(uB, vUv);\n  gl_FragColor = mix(ca, cb, uMix);\n#include <colorspace_fragment>\n}",
+          toneMapped: false,
+        });
+        ipadShader.name = "screen_ipad";
+        pieces.ipad.traverse(n => {
+          const mesh = n as THREE.Mesh;
+          if (mesh.isMesh && ((mesh.material as THREE.Material)?.name === "screen_ipad" || mesh.name === "screen_ipad")) {
+            mesh.material = ipadShader!;
+          }
+        });
+      })(),
+    ]);
+
+    // Texture quality pass: anisotropy 8, mipmaps, and correct colour spaces on all visible mesh textures.
+    scene.traverseVisible(n => {
+      const mesh = n as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach(m => {
+        const sm = m as THREE.MeshStandardMaterial;
+        const colorMaps = [sm.map, sm.emissiveMap];
+        const dataMaps = [sm.normalMap, sm.roughnessMap, sm.metalnessMap];
+        colorMaps.forEach(tx => {
+          if (!tx) return;
+          tx.anisotropy = maxAniso;
+          if (tx.colorSpace !== THREE.SRGBColorSpace) tx.colorSpace = THREE.SRGBColorSpace;
+          tx.generateMipmaps = true;
+          tx.minFilter = THREE.LinearMipmapLinearFilter;
+        });
+        dataMaps.forEach(tx => {
+          if (!tx) return;
+          tx.anisotropy = maxAniso;
+          if (tx.colorSpace !== THREE.NoColorSpace) tx.colorSpace = THREE.NoColorSpace;
+          tx.generateMipmaps = true;
+          tx.minFilter = THREE.LinearMipmapLinearFilter;
+        });
+      });
+    });
   };
 
   // Camera rig.
@@ -498,7 +607,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const ray = new THREE.Raycaster();
   const dir = new THREE.Vector3();
   const mouse = new THREE.Vector2();
-  let rr = 0;
+  const rr = 0;
   /** Occlusion test for one hotspot: any solid between camera and anchor hides it. */
   const testOcc = (s: (typeof HS)[number]) => {
     dir.copy(s.anchor).sub(camera.position);
@@ -558,15 +667,35 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     }
     for (let i = 0; i < rgb.length; i++) {
       const r = rgb[i];
-      sampleRgbPalette(t / r.period + r.phase, tmpC);
+      const isKb = r.mat.name.startsWith("rgb_keys_c");
+      const phasePos = t / r.period + r.phase;
+      sampleRgbPalette(phasePos, tmpC);
+      // Gentle eased crest falloff across ~5 columns for the keyboard wave.
+      let kbMul = 1;
+      if (isKb) {
+        const u = ((phasePos % 1) + 1) % 1;
+        const d = Math.min(u, 1 - u); // 0..0.5 circular distance from crest
+        const w = Math.max(0, 1 - d / (5 / 16));
+        kbMul = 0.28 + 0.72 * (w * w * (3 - 2 * w));
+      }
       if (r.isStd) {
         const sm = r.mat as THREE.MeshStandardMaterial;
         sm.emissive.copy(tmpC);
-        sm.emissiveIntensity = r.scale;
-        sm.color.copy(tmpC).multiplyScalar(r.scale * 0.45);
+        sm.emissiveIntensity = r.scale * kbMul;
+        sm.color.copy(tmpC).multiplyScalar(r.scale * kbMul * 0.45);
       } else {
-        r.mat.color.copy(tmpC);
+        r.mat.color.copy(tmpC).multiplyScalar(kbMul);
       }
+    }
+    if (ipadShader && ipadTexs.length === 3) {
+      const idx = Math.floor(t / IPAD_HOLD_S) % ipadTexs.length;
+      const next = (idx + 1) % ipadTexs.length;
+      const local = t % IPAD_HOLD_S;
+      const mixLin = local > IPAD_HOLD_S - IPAD_FADE_S ? (local - (IPAD_HOLD_S - IPAD_FADE_S)) / IPAD_FADE_S : 0;
+      const mix = mixLin * mixLin * (3 - 2 * mixLin);
+      ipadShader.uniforms.uA.value = ipadTexs[idx];
+      ipadShader.uniforms.uB.value = ipadTexs[next];
+      ipadShader.uniforms.uMix.value = mix;
     }
     for (let i = 0; i < tags.length; i++) {
       const tg = tags[i];
@@ -602,15 +731,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Render loop (live) or single frames (static).
   let raf = 0, last = 0, started = false, disposed = false, pending = 0, dirty = true, prepared = false;
-  let hotspotFrames = HS.length;
+  const hotspotFrames = HS.length;
   const draw = () => {
-    if (dirty) { apply(); hotspotFrames = HS.length; }
-    if (hotspotFrames) {
-      hotspotFrames--;
-      if (started && renderer && !o.staticMode) testOcc(HS[rr++ % HS.length]);
-      else HS.forEach(hotspot => { if (hotspot.el) testOcc(hotspot); });
-      HS.forEach(place);
-    }
+    if (dirty) apply();
     dirty = false;
     const firstRender = started ? 0 : performance.now();
     renderer?.render(scene, camera);
@@ -641,18 +764,43 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     pending = requestAnimationFrame(() => { pending = 0; draw(); });
   }
 
-  // Camera moves.
+  // Camera moves along an eased slight arc (~1.4 s, power3.inOut) in and back out.
+  const arcTween = { p: 0 };
   const flyRig = (c: Cam, dur: number, done?: () => void) => {
     gsap.killTweensOf(rig);
+    gsap.killTweensOf(arcTween);
     if (dur <= 0) { Object.assign(rig, toRig(c)); apply(); invalidate(); done?.(); return; }
-    gsap.to(rig, { ...toRig(c), duration: dur, ease: "power3.inOut", onUpdate: invalidate, onComplete: () => { invalidate(); done?.(); } });
+    const start = { ...rig };
+    const end = toRig(c);
+    const dist = Math.hypot(end.px - start.px, end.py - start.py, end.pz - start.pz);
+    const liftY = Math.min(0.14, dist * 0.06);
+    const pullZ = Math.min(0.18, dist * 0.05);
+    arcTween.p = 0;
+    gsap.to(arcTween, {
+      p: 1,
+      duration: dur,
+      ease: "power3.inOut",
+      onUpdate: () => {
+        const p = arcTween.p;
+        const arc = Math.sin(Math.PI * p);
+        rig.px = start.px + (end.px - start.px) * p;
+        rig.py = start.py + (end.py - start.py) * p + arc * liftY;
+        rig.pz = start.pz + (end.pz - start.pz) * p + arc * pullZ;
+        rig.tx = start.tx + (end.tx - start.tx) * p;
+        rig.ty = start.ty + (end.ty - start.ty) * p;
+        rig.tz = start.tz + (end.tz - start.tz) * p;
+        rig.fov = start.fov + (end.fov - start.fov) * p;
+        invalidate();
+      },
+      onComplete: () => { Object.assign(rig, end); invalidate(); done?.(); },
+    });
   };
   const still = o.staticMode;
   const flyTo = (id: RoomHotspotId | null, onDone?: () => void) => {
     const h = id ? ROOM_HOTSPOTS.find(x => x.id === id)! : null;
     const prev = focusId;
     focusId = id;
-    const dur = still ? 0 : id === null ? 0.8 : prev ? 0.6 : h!.action === "os" ? 1.2 : 0.95;
+    const dur = still ? 0 : id === null ? 1.4 : prev ? 1.15 : 1.4;
     const need = h && phoneMode() ? (h.phoneFrame ?? "phone") : null;
     if (need && !prev && need !== frame) {
       // Phone: pan to the right framing first (450 ms), then fly to the object.
@@ -677,12 +825,44 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     return hit ? hsOf(hit.object) : null;
   };
   let hovered: RoomHotspotId | null = null;
+  const hoverSaved = new Map<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial, { col?: THREE.Color; em?: THREE.Color; emI?: number }>();
+  const restoreHover = () => {
+    hoverSaved.forEach((sv, mat) => {
+      if (sv.col && mat.color) mat.color.copy(sv.col);
+      if (sv.em && (mat as THREE.MeshStandardMaterial).emissive) (mat as THREE.MeshStandardMaterial).emissive.copy(sv.em);
+      if (typeof sv.emI === "number" && (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) (mat as THREE.MeshStandardMaterial).emissiveIntensity = sv.emI;
+    });
+    hoverSaved.clear();
+  };
   const setHover = (id: RoomHotspotId | null) => {
     if (id === hovered) return;
-    if (hovered) o.hotspots.get(hovered)?.classList.remove("is-hot");
+    restoreHover();
     hovered = id;
-    if (id) o.hotspots.get(id)?.classList.add("is-hot");
     o.canvas.style.cursor = id ? "pointer" : "";
+    if (id && id !== "window") {
+      // Subtle 6% brighten on hovered object's non-shared materials (no outlines).
+      scene.traverseVisible(n => {
+        if (hsOf(n) !== id) return;
+        const mesh = n as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach(m => {
+          if (!m || m.name.startsWith("Room baked") || m.name.startsWith("rgb_") || m.name.startsWith("led_")) return;
+          const sm = m as THREE.MeshStandardMaterial;
+          if (!sm.color || hoverSaved.has(sm)) return;
+          hoverSaved.set(sm, {
+            col: sm.color.clone(),
+            em: sm.emissive ? sm.emissive.clone() : undefined,
+            emI: typeof sm.emissiveIntensity === "number" ? sm.emissiveIntensity : undefined,
+          });
+          sm.color.multiplyScalar(1.06);
+          if (sm.emissive && typeof sm.emissiveIntensity === "number" && sm.emissiveIntensity > 0) {
+            sm.emissiveIntensity *= 1.06;
+          }
+        });
+      });
+    }
+    invalidate();
   };
   let down: { x: number; y: number } | null = null;
   const onMove = (e: PointerEvent) => { if (e.pointerType === "mouse") setHover(pick(e)); };
@@ -695,6 +875,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     if (Math.abs(dx) + Math.abs(dy) > 10) return;
     const id = pick(e);
     if (id) o.onPick(id);
+    else if (focusId) o.onHome?.();
   };
   const onWinMove = (e: PointerEvent) => {
     if (!o.isVisible() || document.hidden) return;
@@ -718,16 +899,44 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (lo) shelfLowerTop = box.setFromObject(lo).max.y;
       if (dk) deskTop = box.setFromObject(dk).max.y;
 
-      // Move FitTrack tablet from desk left onto the second (lower) shelf next to Puzzled.
+      // Move Puzzled display to the left side of the lower shelf, clear of the TotalTex hang tags.
+      const puzzled = shell.getObjectByName("obj_puzzled");
+      if (puzzled) {
+        puzzled.updateMatrixWorld(true);
+        box.setFromObject(puzzled);
+        puzzled.position.x += PUZZLED_SHELF_POS.x - (box.min.x + box.max.x) / 2;
+        puzzled.position.y += shelfLowerTop - box.min.y;
+        puzzled.position.z += PUZZLED_SHELF_POS.z - (box.min.z + box.max.z) / 2;
+      }
+
+      // Hide legacy tablet when ipad.glb is loaded; otherwise keep it on the lower shelf right.
       const tablet = shell.getObjectByName("obj_fittrack") ?? shell.getObjectByName("fittrack");
       if (tablet) {
-        if (!tablet.userData.moved) { tablet.userData.moved = true; tablet.rotation.y += TABLET_SHELF_POS.rotY; }
-        tablet.updateMatrixWorld(true);
-        box.setFromObject(tablet);
-        tablet.position.x += TABLET_SHELF_POS.x - (box.min.x + box.max.x) / 2;
-        tablet.position.y += shelfLowerTop - box.min.y;
-        tablet.position.z += TABLET_SHELF_POS.z - (box.min.z + box.max.z) / 2;
+        if (pieces.ipad) {
+          tablet.visible = false;
+        } else {
+          if (!tablet.userData.moved) { tablet.userData.moved = true; tablet.rotation.y += TABLET_SHELF_POS.rotY; }
+          tablet.updateMatrixWorld(true);
+          box.setFromObject(tablet);
+          tablet.position.x += TABLET_SHELF_POS.x - (box.min.x + box.max.x) / 2;
+          tablet.position.y += shelfLowerTop - box.min.y;
+          tablet.position.z += TABLET_SHELF_POS.z - (box.min.z + box.max.z) / 2;
+        }
       }
+    }
+
+    // Seat FitTrack iPad Pro on stand flush on the lower shelf right side.
+    if (pieces.ipad) {
+      pieces.ipad.rotation.set(0, TABLET_SHELF_POS.rotY, 0);
+      pieces.ipad.position.set(0, 0, 0);
+      pieces.ipad.updateMatrixWorld(true);
+      box.setFromObject(pieces.ipad);
+      pieces.ipad.position.set(
+        TABLET_SHELF_POS.x - (box.min.x + box.max.x) / 2,
+        shelfLowerTop - box.min.y,
+        TABLET_SHELF_POS.z - (box.min.z + box.max.z) / 2
+      );
+      pieces.ipad.userData.hs = "fittrack";
     }
 
     // Procedural fallback only when shelfprops.glb is absent.
@@ -736,7 +945,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       scene.add(shelfProps);
     }
 
-    // E92 moved to desk left, scaled ~1.6x relative to 1:18, front wheels steered 18 deg.
+    // E92 moved to desk left, front wheels steered 18 deg, seated strictly on wheel min.y so tyres touch deskTop.
     if (pieces.e92) {
       pieces.e92.scale.setScalar(1);
       pieces.e92.rotation.set(0, 0, 0);
@@ -755,11 +964,49 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       });
       pieces.e92.updateMatrixWorld(true);
       box.setFromObject(pieces.e92);
+      const wBox = new THREE.Box3();
+      const tmpBox = new THREE.Box3();
+      ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].forEach(wn => {
+        const w = pieces.e92!.getObjectByName(wn);
+        if (w) { tmpBox.setFromObject(w); wBox.union(tmpBox); }
+      });
+      const minY = wBox.isEmpty() ? box.min.y : wBox.min.y;
       pieces.e92.position.set(
         E92_DESK_POS.x - (box.min.x + box.max.x) / 2,
-        deskTop - box.min.y,
+        deskTop - minY,
         E92_DESK_POS.z - (box.min.z + box.max.z) / 2
       );
+      // Soft dark contact shadow plane aligned under the tyres to eliminate any floating illusion.
+      scene.getObjectByName("e92_contact_shadow")?.removeFromParent();
+      const shTex = radialTex();
+      const shMat = new THREE.MeshBasicMaterial({ map: shTex, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false });
+      const shPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.56), shMat);
+      shPlane.name = "e92_contact_shadow";
+      shPlane.rotation.order = "YXZ";
+      shPlane.rotation.y = pieces.e92.rotation.y;
+      shPlane.rotation.x = -Math.PI / 2;
+      shPlane.position.set(E92_DESK_POS.x, deskTop + 0.0008, E92_DESK_POS.z);
+      shPlane.renderOrder = 1;
+      scene.add(shPlane);
+      // Polished BBS wheels, chrome and clear-coated paint need something to reflect: a small PMREM studio
+      // environment applied only to the car (the baked room keeps its own lighting). Built once, 256 px.
+      if (renderer) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        pmrem.dispose();
+        pieces.e92.traverse(obj => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            const std = m as THREE.MeshStandardMaterial;
+            if (!std.isMeshStandardMaterial || std.name === "angel_eyes") continue;
+            std.envMap = envTex;
+            // Mirror-polished parts (wheels, chrome) reflect fully; paint and trim only a little so Bernina Grey stays grey.
+            std.envMapIntensity = std.metalness > 0.6 && std.roughness < 0.12 ? 1.1 : 0.28;
+            std.needsUpdate = true;
+          }
+        });
+      }
     }
 
     // Deskkit replacements: mat, keyboard, mouse, chair, plant.
@@ -803,6 +1050,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       // Position the real TotalTex 2027 hardcover notebook from deskkit v2 on top of the mat.
       const nbNode = dkKit.getObjectByName("notebook");
       if (nbNode) {
+        nbNode.userData.hs = "notebook";
         nbNode.position.set(0, 0, 0); nbNode.updateMatrixWorld(true);
         box.setFromObject(nbNode);
         nbNode.position.set(NOTEBOOK_DESK_POS.x - (box.min.x + box.max.x) / 2, matTop - box.min.y, NOTEBOOK_DESK_POS.z - (box.min.z + box.max.z) / 2);
@@ -823,8 +1071,18 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
     }
 
-    if (pieces.totaltex) pieces.totaltex.position.set(0.65, shelfLowerTop, 0.14);
-    if (pieces.shelfprops) pieces.shelfprops.position.set(0.55, shelfTop, 0.13);
+    if (pieces.totaltex) {
+      pieces.totaltex.position.set(TOTALTEX_SHELF_POS.x, 0, TOTALTEX_SHELF_POS.z);
+      pieces.totaltex.updateMatrixWorld(true);
+      box.setFromObject(pieces.totaltex);
+      pieces.totaltex.position.y += shelfLowerTop - box.min.y;
+    }
+    if (pieces.shelfprops) {
+      pieces.shelfprops.position.set(0.55, 0, 0.13);
+      pieces.shelfprops.updateMatrixWorld(true);
+      box.setFromObject(pieces.shelfprops);
+      pieces.shelfprops.position.y += shelfTop - box.min.y;
+    }
     if (pieces.pc) pieces.pc.position.set(1.6, deskTop, 0.3);
     if (pieces.notebook) {
       pieces.notebook.position.set(NOTEBOOK_DESK_POS.x, matTop, NOTEBOOK_DESK_POS.z);
@@ -1011,7 +1269,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   if (decodingRooms++ === 0 && MeshoptDecoder.supported) {
     try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
   }
-  const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar"].filter(has);
+  const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar", "ipad"].filter(has);
   // totaltex and shelfprops in /room/opt/ are Draco-compressed; load their uncompressed WebP GLBs from /room/.
   const UNOPT_GLBS = new Set(["totaltex", "shelfprops"]);
   const glbUrl = (name: string) => UNOPT_GLBS.has(name) ? `/room/${name}.glb` : `/room/opt/${name}.glb`;

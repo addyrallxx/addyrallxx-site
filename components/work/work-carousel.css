@@ -347,8 +347,8 @@
     top: 1.4%;
     left: 50%;
     transform: translateX(-50%);
-    width: 31%;
-    height: 3.4%;
+    width: 26.35%;
+    height: 2.89%;
     border-radius: 999px;
     background: #000000;
     pointer-events: none;
@@ -408,8 +408,8 @@
     top: 1.6%;
     left: 50%;
     transform: translateX(-50%);
-    width: 5px;
-    height: 5px;
+    width: 6.5px;
+    height: 6.5px;
     border-radius: 999px;
     background: #050507;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -587,8 +587,8 @@
     }
 
     .wc-phone-camera {
-      width: 3.5px;
-      height: 3.5px;
+      width: 4.55px;
+      height: 4.55px;
     }
 
     .wc-phone-s26 {

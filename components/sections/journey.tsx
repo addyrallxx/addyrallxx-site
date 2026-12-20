@@ -28,7 +28,7 @@ export function Journey() {
       const titles = el.querySelectorAll<HTMLElement>(".journey-title");
       const mobile = innerWidth < 720;
 
-      // Single pinned timeline: horizontal track + 1.4x place-name parallax + subtle scale/y depth.
+      // Single pinned timeline: horizontal track + restrained parallax kept inside 4vw gutters.
       gsap
         .timeline({
           defaults: { ease: "none" },
@@ -46,16 +46,14 @@ export function Journey() {
         .fromTo(
           titles,
           {
-            x: (i: number) => (i === 0 ? 0 : innerWidth * (mobile ? 0.06 : 0.4)),
-            y: (i: number) => (i === 0 ? 0 : mobile ? 16 : 28),
-            scale: (i: number) => (i === 0 ? 1 : 0.93),
-            opacity: (i: number) => (i === 0 ? 1 : 0.35),
+            x: (i: number) => (i === 0 ? 0 : innerWidth * (mobile ? 0.04 : 0.06)),
+            y: (i: number) => (i === 0 ? 0 : mobile ? 10 : 18),
+            scale: (i: number) => (i === 0 ? 1 : 0.96),
           },
           {
-            x: (i: number) => (i === 0 ? -innerWidth * (mobile ? 0.06 : 0.4) : 0),
-            y: (i: number) => (i === 0 ? (mobile ? -14 : -24) : 0),
-            scale: (i: number) => (i === 0 ? 0.94 : 1),
-            opacity: (i: number) => (i === 0 ? 0.35 : 1),
+            x: (i: number) => (i === 0 ? -innerWidth * (mobile ? 0.04 : 0.06) : 0),
+            y: (i: number) => (i === 0 ? (mobile ? -10 : -18) : 0),
+            scale: (i: number) => (i === 0 ? 0.96 : 1),
             duration: 1,
           },
           0,

@@ -59,10 +59,9 @@ export function Contact() {
       if (actions) {
         gsap.fromTo(
           actions,
-          { y: mobile ? 14 : 24, opacity: 0.35 },
+          { y: mobile ? 14 : 24 },
           {
             y: mobile ? -4 : -6,
-            opacity: 1,
             ease: "none",
             scrollTrigger: { trigger: actions, start: "top 92%", end: "top 55%", scrub: 0.75 },
           },
@@ -119,7 +118,7 @@ export function Contact() {
               className="contact-pill email-copy t-small"
               data-cursor="Open"
               type="button"
-              aria-label={copied ? CONTACT.copied : CONTACT.copy}
+              aria-label={copied ? CONTACT.copied : `${CONTACT.copy}: ${SITE.email}`}
               onClick={copy}
             >
               <span aria-live="polite">{copied ? CONTACT.copied : SITE.email}</span>

@@ -63,17 +63,16 @@ export function Taste() {
           0,
         )
         .fromTo(el.querySelector(".taste-first-line"), { yPercent: 110 }, { yPercent: 0, duration: 0.7 }, 0)
-        .fromTo(el.querySelector(".taste-body"), { y: mobile ? 16 : 28, opacity: 0 }, { y: mobile ? -4 : -8, opacity: 1, duration: 0.6 }, 0.4);
+        .fromTo(el.querySelector(".taste-body"), { y: mobile ? 16 : 28 }, { y: mobile ? -4 : -8, duration: 0.6 }, 0.4);
 
       // Compositor-only transform/opacity settle avoids per-frame clip-path repaints.
       if (band) {
         gsap.fromTo(
           band,
-          { y: mobile ? 14 : 20, scaleX: 0.96, opacity: 0.5 },
+          { y: mobile ? 14 : 20, scaleX: 0.96 },
           {
             y: 0,
             scaleX: 1,
-            opacity: 1,
             ease: "none",
             scrollTrigger: {
               trigger: band,
@@ -95,7 +94,8 @@ export function Taste() {
         <h2 id="taste-heading" className="sr-only">
           {TASTE.label}
         </h2>
-        <p className="t-display-l section-heading" data-custom-reveal aria-label={TASTE.lines.join(" ")}>
+        <p className="t-display-l section-heading" data-custom-reveal>
+          <span className="sr-only">{TASTE.lines.join(" ")}</span>
           {TASTE.lines.map((line, i) => (
             <span className="section-line" aria-hidden="true" key={i}>
               <span className={i === 0 ? "taste-first-line" : undefined}>

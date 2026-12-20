@@ -44,10 +44,11 @@
   .journey .journey-title {
     position: relative;
     z-index: 3;
-    font-size: clamp(72px, 14.5vw, 220px);
+    font-size: clamp(36px, 8.2vw, 132px);
     line-height: .9;
     color: #F3F4F2;
-    will-change: transform, opacity;
+    max-width: 92vw;
+    will-change: transform;
   }
 
   .journey-place {
@@ -58,8 +59,17 @@
     overflow: hidden;
     isolation: isolate;
     display: grid;
-    place-items: center;
+    box-sizing: border-box;
+    padding: clamp(104px, 14svh, 152px) 4vw clamp(40px, 8svh, 96px);
     background: transparent;
+  }
+
+  .journey-place:first-child {
+    place-items: start start;
+  }
+
+  .journey-place:last-child {
+    place-items: end end;
   }
 
   .journey[data-track] {
@@ -78,7 +88,10 @@
 
   @media (max-width: 719px) {
     .journey .journey-title {
-      font-size: 14vw;
+      font-size: clamp(30px, 9.6vw, 48px);
+    }
+    .journey-place {
+      padding: clamp(96px, 14svh, 128px) 4vw clamp(48px, 10svh, 88px);
     }
   }
 

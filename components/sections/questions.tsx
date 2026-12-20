@@ -27,10 +27,9 @@ export function Questions() {
       items.forEach(item => {
         gsap.fromTo(
           item,
-          { y: mobile ? 14 : 24, opacity: 0.2 },
+          { y: mobile ? 14 : 24 },
           {
             y: 0,
-            opacity: 1,
             ease: "none",
             scrollTrigger: {
               trigger: item,

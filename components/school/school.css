@@ -21,7 +21,7 @@
     animation: sc-drift 48s ease-in-out infinite alternate; }
   .sc-field.is-paused .sc-field-in, .sc-field.is-off .sc-field-in { animation-play-state: paused; }
   .sc-hero-copy { grid-column: 1 / 13; }
-  .sc-display { font-family: var(--font-display), sans-serif; font-weight: 800; font-variation-settings: "wdth" 125; text-transform: uppercase; letter-spacing: -.01em; line-height: .86; font-size: clamp(44px, 10.6vw, 188px); color: #F3F4F2; }
+  .sc-display { font-family: var(--font-display), sans-serif; font-weight: 800; font-variation-settings: "wdth" 125; text-transform: uppercase; letter-spacing: -.01em; line-height: .86; font-size: clamp(28px, 8.2vw, 188px); color: #F3F4F2; }
   .sc-mask { display: block; overflow: hidden; padding-bottom: .08em; margin-bottom: -.08em; }
   .sc-mask > span { display: block; will-change: transform; }
   .sc-lead { margin-top: calc(var(--u) * 1.2); font-size: clamp(16px, 1.5vw, 22px); line-height: 1.45; max-width: 44ch; color: #BECFD4; }

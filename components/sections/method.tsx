@@ -34,10 +34,9 @@ export function Method() {
         // Compositor-only transform/opacity settle avoids per-frame clip-path repaints.
         gsap.fromTo(
           row,
-          { y: mobile ? 14 : 22, opacity: 0.4 },
+          { y: mobile ? 14 : 22 },
           {
             y: 0,
-            opacity: 1,
             ease: "none",
             scrollTrigger: {
               trigger: row,
@@ -69,10 +68,9 @@ export function Method() {
         if (title) {
           gsap.fromTo(
             title,
-            { yPercent: 100, opacity: 0.2 },
+            { yPercent: 100 },
             {
               yPercent: 0,
-              opacity: 1,
               ease: "none",
               scrollTrigger: {
                 trigger: row,
@@ -87,10 +85,9 @@ export function Method() {
         if (body) {
           gsap.fromTo(
             body,
-            { y: mobile ? 16 : 28, opacity: 0.2 },
+            { y: mobile ? 16 : 28 },
             {
               y: mobile ? -4 : -6,
-              opacity: 1,
               ease: "none",
               scrollTrigger: {
                 trigger: row,

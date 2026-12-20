@@ -57,7 +57,8 @@ export function E92() {
             <div className="car-intro">
               <h3 className="t-title">{CAR.title}</h3>
               <p className="t-body car-lead">{CAR.lead}</p>
-              <p className="t-display-m car-signoff" aria-label={CAR.signOff}>
+              <p className="t-display-m car-signoff">
+                <span className="sr-only">{CAR.signOff}</span>
                 {CAR.signOff.split(/(\s+)/).map((word, i) =>
                   word.trim() ? (
                     <span className="work-word-mask" key={i} aria-hidden="true">

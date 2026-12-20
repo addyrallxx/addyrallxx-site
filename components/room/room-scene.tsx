@@ -74,7 +74,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       void Promise.all([import("./room-engine"), import("gsap/ScrollTrigger"), import("gsap")]).then(async ([m, { ScrollTrigger }, { gsap }]) => {
         if (disposed) return;
         const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower,
-          isVisible: () => visible && !disposed, onPick: id => activate(id) });
+          isVisible: () => visible && !disposed, onPick: id => activate(id), onHome: goHome });
         if (disposed) { eng.dispose(); return; }
         engine.current = eng;
         // Tilt toward the notebook and fade the UI through the first 0.8 viewport heights.
@@ -143,15 +143,14 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} fetchPriority="high" alt="" />
     </picture>
     <canvas ref={canvas} className="room-canvas" />
-    <div className="room-hotspots">
+    <div className="room-hotspots" role="group" aria-label={ROOM.label}>
       {ROOM_HOTSPOTS.map(h => <button key={h.id} type="button" className="room-hs" aria-label={roomLabel(h.id)}
         ref={n => { if (n) btns.current.set(h.id, n); else btns.current.delete(h.id); }}
         onClick={e => activate(h.id, e.currentTarget)}>
-        <span className="room-hs-ring" /><span className="room-hs-core" /><span className="room-hs-label" aria-hidden="true">{roomLabel(h.id)}</span>
+        {roomLabel(h.id)}
       </button>)}
     </div>
     <div className="room-facts" data-hidden={focus ? "" : undefined}>{children}</div>
-    {!focus && <p className="room-hint t-label" aria-hidden="true">{ROOM.hint}</p>}
     {/* TODO(copy): pan arrows have no label string in ROOM; they are aria-hidden helpers, every hotspot stays reachable by keyboard. */}
     {phone && !focus && <>
       <button type="button" className="room-pan room-pan-left" aria-hidden="true" tabIndex={-1} hidden={frame === "phone"} onClick={() => pan("phone")}>&lsaquo;</button>
@@ -159,8 +158,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     </>}
     {focus && !os && !nb && <button type="button" className="room-back" onClick={goHome}>{ROOM.back}</button>}
     {data && <aside className="room-card" aria-label={data.title}>
-      <p className="t-label">{data.kicker}</p>
-      <h2 className="room-card-title">{data.title}</h2>
+            <h2 className="room-card-title">{data.title}</h2>
       <p className="room-card-body t-body">{data.body}</p>
       <div className="room-card-actions">
         {data.href && <a className="room-card-link" href={data.href}>{ROOM.view}</a>}

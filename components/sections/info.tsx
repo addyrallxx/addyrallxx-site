@@ -69,10 +69,9 @@ export function Info() {
       chapters.forEach(chapter => {
         gsap.fromTo(
           chapter,
-          { y: mobile ? 16 : 28, opacity: 0.25 },
+          { y: mobile ? 16 : 28 },
           {
             y: 0,
-            opacity: 1,
             ease: "none",
             scrollTrigger: { trigger: chapter, start: "top 92%", end: "top 62%", scrub: 0.8 },
           },
@@ -123,7 +122,8 @@ export function Info() {
         </h2>
         <div className="editorial-grid info-grid">
           <div className="info-profile">
-            <div className="info-year" aria-label={INFO.year}>
+            <div className="info-year">
+              <span className="sr-only">{INFO.year}</span>
               <span aria-hidden="true">
                 {Array.from(INFO.year).map((digit, i) => (
                   <span className="info-year-digit" key={i}>

@@ -43,13 +43,13 @@ export function SiteFooter({ standalone = false }: { standalone?: boolean }) {
           invalidateOnRefresh: true,
         },
       });
-      tl.fromTo(content, { y: 36, opacity: 0.35 }, { y: 0, opacity: 1, duration: 1 }, 0)
+      tl.fromTo(content, { y: 36 }, { y: 0, duration: 1 }, 0)
         .fromTo(wordmark, { yPercent: 28 }, { yPercent: 0, duration: 1 }, 0);
 
       // Focus safety (F04 rule): tabbing into any footer control snaps it fully settled.
       const onFocusIn = () => {
         if (tl.progress() < 0.99) {
-          gsap.to(content, { y: 0, opacity: 1, duration: 0.25, ease: "power3.out", overwrite: "auto" });
+          gsap.to(content, { y: 0, duration: 0.25, ease: "power3.out", overwrite: "auto" });
           gsap.to(wordmark, { yPercent: 0, duration: 0.25, ease: "power3.out", overwrite: "auto" });
         }
       };
