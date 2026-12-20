@@ -1,0 +1,1087 @@
+﻿<!doctype html>
+<!--
+  Handled elevator pitch deck (CPSC 598, Thursday Dec 3 2026, 3 minutes).
+  What it is: a 14-slide keynote that runs straight from disk in Chrome, no network needed.
+  How it works: a 1920x1080 stage is scaled to fit the screen. Every slide has a build (plays by
+  itself on entry) and every forward step has its own designed transition into the next slide.
+  To change wording, edit the DECK array at the top of the script below. Nothing else needs to change.
+  Keys: Right, Space, PageDown, Enter or click = next. Left, PageUp = back. F fullscreen,
+  B black screen, 1 to 9 and 0 jump to slides 1 to 10, minus 11, equals 12, End 14. Slide 12 takes
+  two clicks: the mirrored pair holds until the next click brings in "Consider it handled". Slide 13: M sound,
+  V full video, L "Live demo" card.
+  Numbering note: slide 2 (the intro, class prefix s2i) was added on Dec 3. CSS classes and build comments
+  below still use the original numbers (s2 is now the third slide, s12 the thirteenth).
+  Built with Claude (Opus 5.5); see the Disclosure note at the end of this file.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handled pitch</title>
+<style>
+/* Local font only (no network in the classroom). Hanken Grotesk is the locked Handled face (OFL, fonts/OFL.txt). */
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-grotesk-latin-wght.woff2) format("woff2");font-weight:100 900;font-style:normal;font-display:block}
+
+/* Colour tokens, copied from venture/DESIGN.md and the Handled ad playbook. One accent: flat cobalt. No glow anywhere. */
+:root{
+  --k:#000000; --w:#F5F5F7; --card:#FFFFFF; --ink:#111318; --ink2:#4F5461; --ink3:#636778;
+  --g1:#F4F5F7; --g2:#A9AEBA; --g3:#8A929C; --dim:#6E7380; --s1:#16181D; --s2:#1E2127; --s3:#272B33;
+  --c:#0A5BD3; --ct:#6BA3FF; --tonal:#E1ECFD; --ontonal:#08429A; --track:#E4E7EE;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body.idle{cursor:none}
+
+/* The stage: always 1920x1080, scaled by JS (--s) and centred, so projectors at 1366x768 or 1280x720 letterbox cleanly. */
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;background:#000;
+  transform:translate(-50%,-50%) scale(var(--s,1));font-family:"Hanken Grotesk",system-ui,sans-serif;font-weight:700;
+  color:var(--w);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+.slide{position:absolute;inset:0;visibility:hidden;overflow:hidden;z-index:1}
+.slide.on{visibility:visible}
+.cam{position:absolute;inset:0}           /* the "camera": slide-level moves (push, tilt, roll) go on this layer */
+.abs{position:absolute}
+.k{background:var(--k);color:var(--w)} .w{background:var(--w);color:var(--ink)} .c{background:var(--c);color:var(--w)}
+/* Masked reveal: the text slides out from behind its own line edge. Padding keeps descenders (g, y, p) from clipping. */
+.mask{display:block;overflow:hidden;padding:.06em 0 .18em;margin:-.06em 0 -.18em}
+.mask>.in{display:block}
+.tn{font-variant-numeric:tabular-nums}
+.src{position:absolute;left:160px;bottom:60px;font-size:30px;font-weight:500;letter-spacing:0}
+.w .src{color:var(--ink3)} .k .src{color:var(--g3)} .c .src{color:var(--tonal)}
+.stopdot{display:inline-block;border-radius:50%;background:var(--c)}  /* the signature cobalt full stop, drawn as a true circle */
+
+/* Global carrier dot (the "porch light"): it seeds slide 1, hops through slide 2, becomes the disc into slide 3,
+   and comes back as the full stop on slide 11. Positioned by its centre in stage pixels. */
+#dot{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;background:var(--c);opacity:0;z-index:50;pointer-events:none}
+#fx{position:absolute;inset:0;z-index:40;pointer-events:none}
+.disc{position:absolute;left:0;top:0;width:2400px;height:2400px;border-radius:50%;background:var(--w)}
+
+/* Slide 1: logo lockup and tagline */
+.s1-lock{left:497px;top:300px;width:926px;height:240px}
+.s1-markbox{left:0;top:0;width:240px;height:240px;z-index:2}
+.s1-mark{width:240px;height:240px;display:block}
+.s1-wordbox{left:268px;top:0;width:658px;height:240px;overflow:hidden}
+.s1-wordin img{width:658px;height:240px;display:block}
+.s1-tag{left:0;right:0;top:620px;text-align:center;font-size:64px;font-weight:600;color:var(--g2);letter-spacing:-.02em;line-height:1}
+.s1-tag b{color:var(--w);font-weight:700}
+.s1-tag .stopdot{width:13px;height:13px;margin-left:5px}
+
+/* Intro slide (added Dec 3): what Handled is. A cobalt rule grows out of the carrier dot, three columns under it. */
+.s2i-head{left:160px;top:290px;font-size:110px;letter-spacing:-.04em;line-height:1}
+.s2i-head .stopdot{width:22px;height:22px;margin-left:8px}
+.s2i-rule{left:160px;top:450px;width:1600px;height:4px;border-radius:2px;background:var(--c);transform-origin:0 50%}
+.s2i-col{top:512px;width:480px}
+.s2i-c0{left:160px} .s2i-c1{left:720px} .s2i-c2{left:1280px}
+.s2i-k{font-size:34px;font-weight:600;color:var(--g2);letter-spacing:-.01em}
+.s2i-t{margin-top:28px;font-size:52px;line-height:1.16;letter-spacing:-.025em;color:var(--w)}
+
+/* Slide 2: the old way, one word at a time */
+.s2-stack{left:260px;top:150px;font-size:150px;line-height:1;letter-spacing:-.04em;transform-origin:0 50%}
+.s2-pay{left:940px;top:360px;font-size:96px;line-height:1;letter-spacing:-.035em}
+.s2-p1 .in{color:var(--g2)}
+
+/* Slide 3: our interviews */
+.s3-div{left:959px;top:250px;width:2px;height:600px;background:rgba(17,19,24,.14)}
+.s3-col{top:250px;width:760px}
+.s3-l{left:160px} .s3-r{left:1060px}
+/* Empty 40 px spacer on the left so "Majority" sits level with "2 days" under the day bar on the right. */
+.s3-gap{height:40px}
+/* The big word on the left; bottom margin lines its baseline up with the rolled digit on the right. */
+.s3-word{font-size:180px;line-height:1;font-weight:700;letter-spacing:-.04em;margin-bottom:-25px}
+/* Numbers are 230 px. The JS roll uses the same 230. */
+.s3-num{margin-top:40px;display:flex;align-items:flex-end;height:230px;font-size:230px;line-height:1;letter-spacing:-.045em}
+.roll{display:block;height:230px;overflow:hidden}
+.roll .strip{display:block}
+.roll .strip b{display:block;height:230px;line-height:230px;font-weight:700}
+.s3-days{font-size:96px;line-height:1;color:var(--ink3);margin:0 0 38px 26px;letter-spacing:-.02em}
+.s3-label{margin-top:36px;font-size:44px;font-weight:600;color:var(--ink2);line-height:1.2;letter-spacing:-.01em;max-width:720px}
+/* Wait bar: one rounded segment per day. Day 1 and Day 2 fill cobalt in turn; the last segment is hatched for "or longer". */
+.s3-bar{display:flex;gap:14px;width:640px;height:40px;align-items:center}
+.s3-bar .seg{position:relative;flex:1;height:16px;border-radius:8px;background:var(--track)}
+.s3-bar .seg .f{position:absolute;inset:0;border-radius:8px;background:var(--c);transform-origin:0 50%}
+.s3-bar .seg.more{background:repeating-linear-gradient(-45deg,var(--track) 0 6px,transparent 6px 12px);box-shadow:inset 0 0 0 2px var(--track)}
+.s3-bar .seg.more .f{display:none}
+.s3-bar .tl{position:absolute;left:2px;top:28px;font-size:30px;font-weight:600;color:var(--ink3);white-space:nowrap}
+
+/* Slide 4: 45 percent */
+.s4-big{left:0;right:0;top:190px;display:flex;justify-content:center;align-items:flex-end;font-size:440px;line-height:.74;letter-spacing:-.05em}
+.s4-n{display:block}
+.s4-pctbox{width:240px;height:317px;margin-left:30px;flex:none}
+.s4-pctbox svg{width:240px;height:317px;display:block;overflow:visible}
+.s4-pctbox .st{fill:none;stroke:var(--w);stroke-width:40;stroke-dasharray:1 1}
+.s4-line{left:0;right:0;top:600px;text-align:center;font-size:60px;font-weight:600;line-height:1.12;letter-spacing:-.02em}
+.c.s4 .src{left:0;right:0;text-align:center}   /* slide 4 is the only centred layout */
+
+/* Slide 5: how it works, four cards on a tilted plane */
+.s5-half{position:absolute;left:0;width:1920px;height:541px;background:var(--w)}
+.s5-half.top{top:0} .s5-half.bot{top:539px}
+.s5-head{left:160px;top:130px;font-size:120px;letter-spacing:-.04em;line-height:1;color:var(--ink);white-space:nowrap}
+.s5-head .ch{opacity:0}
+.s5-caret{position:absolute;left:0;top:8px;width:8px;height:112px;background:var(--c);border-radius:2px}
+.s5-world{left:160px;top:400px;width:1600px;height:470px;perspective:2400px}
+.s5-plane{position:absolute;inset:0;transform-style:preserve-3d}
+.s5-base{position:absolute;left:0;top:430px;width:1600px;height:3px;background:rgba(17,19,24,.16);transform-origin:0 50%}
+.s5-card{position:absolute;top:0;width:340px;height:420px;border-radius:28px;background:var(--card);padding:30px 28px;color:var(--ink);
+  box-shadow:0 1px 2px rgba(17,19,24,.06),0 14px 36px rgba(17,19,24,.07)}
+.s5-card .lbl{font-size:28px;font-weight:600;color:var(--ink3);margin-bottom:26px;letter-spacing:-.01em}
+.s5-row{display:flex;align-items:center;gap:18px;height:72px;border-radius:999px;background:#F4F5F8;padding:0 24px;margin-bottom:16px;font-size:32px;font-weight:600}
+.s5-row svg{width:34px;height:34px;flex:none;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.s5-price{font-size:46px;letter-spacing:-.03em;line-height:1.04}             /* card 2: the problem, may wrap to two lines */
+.s5-chip{display:inline-flex;align-items:center;height:46px;padding:0 20px;border-radius:999px;margin-top:24px;
+  background:var(--tonal);color:var(--ontonal);font-size:26px;font-weight:600}  /* card 2: the trade */
+.s5-note{margin-top:24px;font-size:28px;font-weight:500;color:var(--ink3);line-height:1.25}
+.s5-pro{display:flex;align-items:center;gap:14px;height:84px;border-radius:20px;padding:0 16px;margin-bottom:12px;background:#F4F5F8}
+.s5-pro.best{background:var(--tonal)}
+.s5-pro .av{width:40px;height:40px;border-radius:50%;background:#D5DFF0;flex:none}
+.s5-pro .when{font-size:28px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.s5-pro .cost{margin-left:auto;font-size:28px;font-weight:700;letter-spacing:.04em;color:#C9CED8;white-space:nowrap}  /* unlit dollar signs */
+.s5-pro .cost b{color:var(--ink);font-weight:700}                                                         /* lit dollar signs = price level */
+.s5-pro.best .when,.s5-pro.best .cost b{color:var(--ontonal)}
+.s5-card.done{background:var(--c);color:#fff;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:34px}
+.s5-check{width:104px;height:104px;border-radius:50%;background:#fff;display:grid;place-items:center;margin-bottom:auto;margin-top:6px}
+.s5-check svg{width:56px;height:56px;fill:none;stroke:var(--c);stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.s5-booked{font-size:76px;letter-spacing:-.04em;line-height:1}
+.s5-wire{position:absolute;top:208px;height:4px;width:64px;background:var(--c);border-radius:2px;transform-origin:0 50%}
+
+/* Slide 6: prices from real pros */
+.s6-a{left:160px;top:250px;font-size:112px;line-height:1;letter-spacing:-.035em;transform-origin:0 50%}
+.s6-a .l2 .in{color:var(--g2)}
+.s6-a .wd{color:#3A3E47}
+.s6-b{left:160px;top:690px;font-size:112px;line-height:1;letter-spacing:-.035em;transform-origin:0 50%}
+.s6-b .cb{color:var(--ct);position:relative;display:inline-block}
+.s6-b .ul{position:absolute;left:0;right:0;bottom:-12px;height:8px;border-radius:4px;background:var(--ct);transform-origin:0 50%}
+
+/* Slide 7: the pro side, seven calls on a tilted desk */
+.s7-tint{position:absolute;inset:0;background:var(--c);opacity:0;z-index:5}
+.s7-h{left:160px;top:140px;font-size:120px;line-height:1;letter-spacing:-.04em}
+.s7-h .hl{color:var(--c)}
+.s7-world{left:160px;top:440px;width:1600px;height:260px;perspective:2000px}
+.s7-plane{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 100%}
+.s7-tile{position:absolute;top:0;width:190px;height:240px;border-radius:28px;background:var(--card);color:var(--ink);
+  box-shadow:0 1px 2px rgba(17,19,24,.06),0 12px 30px rgba(17,19,24,.07)}
+.s7-tile svg{position:absolute;left:67px;top:52px;width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.s7-ring{position:absolute;left:47px;top:32px;width:96px;height:96px;border-radius:50%;border:4px solid var(--c);opacity:0}
+.s7-tag{position:absolute;left:0;right:0;bottom:34px;text-align:center;font-size:30px;font-weight:600;color:var(--ink3);height:38px;overflow:hidden}
+.s7-tag span{display:block;height:38px;line-height:38px}
+.s7-bubble{position:absolute;top:-120px;width:620px;padding:22px 28px;border-radius:26px;background:var(--c);color:#fff;font-size:32px;font-weight:600;line-height:1.2;text-align:left}
+.s7-bubble:after{content:"";position:absolute;left:50%;bottom:-14px;width:30px;height:30px;margin-left:-15px;background:var(--c);transform:rotate(45deg);border-radius:4px}
+.s7-foot{left:160px;top:830px;font-size:62px;line-height:1;letter-spacing:-.025em}
+
+/* Slide 8: the market */
+.s8-left{left:160px;top:200px;width:1000px;transform-origin:0 100%}
+.s8-city{display:flex;align-items:center;gap:34px}
+.s8-pin{width:84px;height:110px;flex:none}
+.s8-word{font-size:200px;line-height:1;letter-spacing:-.045em;display:flex}
+.s8-word .mask{display:inline-block}
+.s8-cap{margin-top:52px;font-size:32px;font-weight:600;color:var(--g3)}
+.s8-chips{margin-top:22px;display:flex;flex-direction:column;align-items:flex-start;gap:16px}
+.s8-chip{display:inline-block;background:var(--s1);color:var(--g1);font-size:42px;font-weight:600;padding:20px 36px;border-radius:999px;letter-spacing:-.01em}
+.s8-stat{left:160px;top:830px;font-size:64px;line-height:1;letter-spacing:-.03em}
+.s8-stat .hl{color:var(--ct)}
+.s8-grid{left:1240px;top:280px;width:444px;height:444px}
+.s8-t{position:absolute;width:210px;height:210px;border-radius:28px;background:var(--s1);display:grid;place-items:center}
+.s8-t svg{width:110px;height:110px}
+.s8-t0{left:0;top:0} .s8-t1{left:234px;top:0} .s8-t2{left:0;top:234px} .s8-t3{left:234px;top:234px;background:var(--c);z-index:2}
+.s8-gcap{position:absolute;left:0;top:470px;width:444px;text-align:center;font-size:30px;font-weight:600;color:var(--g3)}
+
+/* Slide 9: business model */
+.s9-col{top:220px;width:700px}
+.s9-l{left:160px} .s9-r{left:1000px}
+.s9-lbl{font-size:40px;font-weight:600;color:var(--ink2)}
+.s9-big{font-size:300px;line-height:1;letter-spacing:-.05em;margin-top:4px}
+.s9-r .s9-big{color:var(--c);transform-origin:0 60%}
+.s9-pill{display:inline-block;margin-top:26px;background:var(--c);color:#fff;font-size:40px;font-weight:600;padding:16px 34px;border-radius:999px;letter-spacing:-.01em}
+.s9-note{margin-top:22px;font-size:30px;font-weight:500;color:var(--ink3)}
+.s9-div{left:899px;top:230px;width:2px;height:540px;background:rgba(17,19,24,.14)}
+.s9-line{left:160px;top:840px;font-size:76px;line-height:1;letter-spacing:-.035em}
+.s9-line .wd{display:inline-block}
+
+/* Slide 10: proof */
+.s10-l{left:160px;top:230px;width:1000px}
+.s10-num{display:flex;align-items:flex-end}
+.s10-n{font-size:300px;line-height:.78;letter-spacing:-.05em}
+.s10-of{font-size:110px;line-height:1;color:var(--tonal);margin:0 0 4px 34px;letter-spacing:-.02em}
+.s10-line{margin-top:64px;font-size:60px;font-weight:600;line-height:1.1;letter-spacing:-.02em;max-width:900px}
+.s10-chip{display:inline-flex;align-items:center;gap:16px;margin-top:48px;border:3px solid var(--w);border-radius:999px;padding:14px 32px;font-size:38px;font-weight:600}
+.s10-chip i{display:block;width:16px;height:16px;border-radius:50%;background:var(--w)}
+.s10-grid{left:1240px;top:300px;display:grid;grid-template-columns:repeat(12,34px);grid-auto-rows:34px;gap:10px}
+.s10-grid i{display:block;border-radius:8px;border:3px solid rgba(245,245,247,.38)}
+.s10-grid i.on{background:var(--w);border-color:var(--w)}
+.s10-gcap{left:1240px;top:760px;width:518px;font-size:30px;font-weight:600;color:var(--tonal)}
+
+/* Slide 11: close */
+.s11-a{left:160px;top:300px;font-size:130px;line-height:1;letter-spacing:-.04em}
+.s11-b{right:160px;top:480px;font-size:130px;line-height:1;letter-spacing:-.04em;text-align:right}
+.s11-b .in{color:var(--g2)}
+.s11-markbox{left:900px;top:250px;width:120px;height:120px;overflow:hidden}
+.s11-markbox svg{width:120px;height:120px;display:block}
+.s11-close{left:0;right:0;top:430px;text-align:center;font-size:128px;line-height:1;letter-spacing:-.04em;white-space:nowrap}
+.s11-close .wd{display:inline-block}
+.s11-close .stopdot{width:24px;height:24px;margin-left:8px;opacity:0}
+
+/* Slide 12: demo in a phone */
+.s12-left{left:160px;top:330px;width:800px}
+.s12-mark{width:84px;height:84px;display:block}
+.s12-labs{margin-top:34px;position:relative;height:140px;overflow:hidden;font-size:116px;line-height:1;letter-spacing:-.045em}
+.s12-labs span{position:absolute;left:0;top:6px;white-space:nowrap}
+.s12-subs{margin-top:8px;position:relative;height:60px;overflow:hidden;font-size:42px;font-weight:600;color:var(--g2);letter-spacing:-.01em}
+.s12-subs span{position:absolute;left:0;top:4px;white-space:nowrap}
+.s12-world{left:1150px;top:50px;width:466px;height:981px;perspective:2200px}
+.s12-phone{position:absolute;inset:0;border-radius:76px;background:#17181C;box-shadow:inset 0 0 0 2px #3A3C43;transform-origin:50% 60%}
+.s12-screen{position:absolute;left:13px;top:13px;width:440px;height:955px;border-radius:63px;overflow:hidden;background:#0B0C0F}
+.s12-island{position:absolute;left:157px;top:14px;width:126px;height:36px;border-radius:18px;background:#000;z-index:2}
+.s12-screen video{position:absolute;left:0;top:48px;width:440px;height:907px;object-fit:cover;display:block}
+.s12-full{position:absolute;inset:0;background:#000;z-index:6;visibility:hidden}
+.s12-full video{width:1920px;height:1080px;display:block;object-fit:contain}
+.s12-live{position:absolute;inset:0;background:#000;z-index:7;visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.s12-live svg{width:140px;height:140px}
+.s12-live .t{margin-top:40px;font-size:150px;letter-spacing:-.045em;line-height:1}
+.s12-live .s{margin-top:26px;font-size:44px;font-weight:600;color:var(--g2)}
+
+/* Toast, outside the stage. No blur (house rule). */
+#toast{position:fixed;right:16px;bottom:16px;z-index:31;padding:10px 16px;border-radius:14px;background:rgba(22,24,29,.94);
+  color:#F4F5F7;font:600 16px/1.2 "Hanken Grotesk",system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .22s}
+#toast.on{opacity:1}
+#black{position:fixed;inset:0;background:#000;z-index:25;display:none}
+#black.on{display:block}
+
+/* Slide 14 (added Dec 3): contact, held up during Q&A. Off-white ground so the full colour logos and the QR code read. */
+.s14-left{left:160px;top:210px;width:980px}
+.s14-q{font-size:150px;line-height:1;letter-spacing:-.045em;color:var(--ink)}
+.s14-mail{margin-top:30px;position:relative;display:inline-block;font-size:56px;font-weight:600;letter-spacing:-.02em;color:var(--c)}
+.s14-ul{position:absolute;left:0;right:0;bottom:-6px;height:4px;border-radius:2px;background:var(--c);transform-origin:0 50%}
+.s14-follow{margin-top:110px;font-size:38px;font-weight:600;color:var(--ink2);letter-spacing:-.01em}
+.s14-follow b{color:var(--ink);font-weight:700}
+.s14-row{margin-top:34px;display:flex;gap:30px}
+.s14-soc{display:flex;flex-direction:column;align-items:center;gap:14px;width:150px}
+.s14-tile{width:150px;height:150px;border-radius:38px;background:var(--card);display:grid;place-items:center;
+  box-shadow:0 1px 2px rgba(17,19,24,.06),0 14px 36px rgba(17,19,24,.07)}
+.s14-tile svg{width:82px;height:82px;display:block}
+.s14-lab{font-size:28px;font-weight:600;color:var(--ink3)}
+.s14-right{left:1240px;top:210px;width:520px}
+.s14-qr{position:relative;width:520px;height:520px;border-radius:40px;background:var(--card);padding:40px;
+  box-shadow:0 1px 2px rgba(17,19,24,.06),0 14px 36px rgba(17,19,24,.07)}
+.s14-code svg{width:440px;height:440px;display:block}
+.s14-scanline{position:absolute;left:40px;top:40px;width:440px;height:4px;border-radius:2px;background:var(--c)}
+.s14-site{margin-top:30px;text-align:center;font-size:40px;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+.s14-scan{margin-top:6px;text-align:center;font-size:28px;font-weight:600;color:var(--ink3)}
+</style>
+</head>
+<body>
+<div id="stage"><div id="dot"></div><div id="fx"></div></div>
+<div id="toast"></div>
+<div id="black"></div>
+<script src="vendor/gsap.min.js"></script>
+<script>
+/* ==========================================================================================
+   DECK: every word on screen lives here. Edit a string, reload, done.
+   No em or en dashes in any string (house rule).
+   ========================================================================================== */
+const DECK = [
+  { tag:'Home problems?', tagEnd:'Handled' },
+  { head:'Handled AI', cols:[
+      { k:'The problem', t:"You guess what's wrong, what it should cost and who to trust." },
+      { k:'What we do', t:'Describe it once. We name the likely fix, show a fair price and book a pro.' },
+      { k:'How we earn', t:'Free for homeowners. Pros pay only when a job is booked.' } ] },
+  { words:['Google.','Call.','Compare.','Wait.'], payoff:['You wanted it today.','You got next week.'] },
+  { left:{ word:'Majority', label:'of people we interviewed started on Google' },
+    right:{ n:2, unit:'days', label:'or longer to get a booking or a reply', ticks:['Day 1','Day 2','Day 3+'] },
+    source:'Source: our interviews' },
+  { n:45, lines:["of Canadians say it's hard to find", 'a reliable local pro.'], source:'Source: HomeStars 2025 survey' },
+  { head:'Describe it once.',
+    cards:{ describe:'Photo, text or voice', inputs:['Photo','Text','Voice'],
+            found:'Problem identified', foundValue:'Leaking sink drain', trade:'Plumbing', fixNote:'Likely fix: replace the drain seal',
+            pros:'Times and prices', proTimes:[['Today',3],['Tomorrow',2],['Friday',1]], booked:'Booked.' } },
+  { a:['Prices from Calgary rate tables.', 'Not made up by AI.'], b:'Not sure?', bEnd:'A pro confirms.' },
+  { head:'1 in 7', headEnd:' calls missed.', answered:'Answered', missed:'Missed', picked:'AI picked up',
+    bubble:'AI receptionist: Hi, how can I help?', foot:'Pros get jobs that are ready to book.',
+    source:'Source: CallRail 2025 benchmark, United States data' },
+  { city:'Calgary', cap:'We start with', chips:['Homeowners 25 to 44','Plumbing and heating shops'],
+    statHl:'1 in 4', stat:' Canadian homes need minor repairs.', source:'Source: Statistics Canada and CMHC, via Bush (2026)' },
+  { leftLabel:'Homeowners', leftBig:'Free', rightLabel:'Pros, planned', rightBig:'12%', pill:'per booked job',
+    note:'Less after 15 jobs a month.', line:'Never pay for a lead.', source:'Source: our proposed model (M2 plan, section 9), not yet tested with pros' },
+  { n:116, of:120, line:'emergencies caught in testing.', chip:'Working prototype',
+    gridCap:'Each square is one test emergency.', source:'Source: our Milestone 1 held-out test' },
+  { a:'Never make a call.', b:'Never miss a call.', close:'Consider it', closeEnd:'handled' },
+  { labels:['Homeowner','Pro'], subs:['Describe it. See the visit.','Same visit. One tap to go.'],
+    switchAt:20.5, live:'Live demo', liveSub:'On the phone now' },
+  { q:'Questions?', email:'hellohandledai@gmail.com', follow:'Follow', handle:'@gethandledai', everywhere:'on all platforms',
+    socials:['TikTok','Instagram','LinkedIn','GitHub'], site:'handled-ai.pages.dev', scan:'Scan to visit our site' }
+];
+
+/* The locked logo mark (concept C "house h"), path copied unchanged from venture main: design/logo/handled-mark.svg */
+const MARK_D = 'M22 102 V22 a6 6 0 0 1 6 -6 H38 a6 6 0 0 1 6 6 V40 L66 24 a4 4 0 0 1 4.6 0 L96 42 a5 5 0 0 1 2 4 V96 a6 6 0 0 1 -6 6 H82 a6 6 0 0 1 -6 -6 V80 A16 16 0 0 0 44 80 V96 a6 6 0 0 1 -6 6 H28 a6 6 0 0 1 -6 -6 Z';
+const mark = (fill, extra='') => `<svg viewBox="0 0 120 120"${extra}><path d="${MARK_D}" fill="${fill}"/></svg>`;
+
+/* Small outline icons, one style (2.2 to 2.4 stroke, round joins). Drawn here, no icon font. */
+const ICON = {
+  photo:'<svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="13" rx="3"/><path d="M8.5 6.5 10 4h4l1.5 2.5"/><circle cx="12" cy="13" r="3.6"/></svg>',
+  text:'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>',
+  voice:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  phone:'<svg viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.6 4.2-2.1 1.5a12 12 0 0 0 6.1 6.1l1.5-2.1 4.2 1.6v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path class="ck" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" style="stroke-dasharray:1 1"/></svg>'
+};
+
+/* Slide 14 assets, generated once on Dec 3 so the deck stays offline: full colour logos (Iconify "logos" set, CC0)
+   for TikTok, Instagram, LinkedIn, GitHub, and a QR code for https://handled-ai.pages.dev (qrcode 1.5.4, level M). */
+const SOC = ["<svg viewBox=\"0 0 256 290\"><path fill=\"#ff004f\" d=\"M189.72 104.421c18.678 13.345 41.56 21.197 66.273 21.197v-47.53a67 67 0 0 1-13.918-1.456v37.413c-24.711 0-47.59-7.851-66.272-21.195v96.996c0 48.523-39.356 87.855-87.9 87.855c-18.113 0-34.949-5.473-48.934-14.86c15.962 16.313 38.222 26.432 62.848 26.432c48.548 0 87.905-39.332 87.905-87.857v-96.995zm17.17-47.952c-9.546-10.423-15.814-23.893-17.17-38.785v-6.113h-13.189c3.32 18.927 14.644 35.097 30.358 44.898M69.673 225.607a40 40 0 0 1-8.203-24.33c0-22.192 18.001-40.186 40.21-40.186a40.3 40.3 0 0 1 12.197 1.883v-48.593c-4.61-.631-9.262-.9-13.912-.801v37.822a40.3 40.3 0 0 0-12.203-1.882c-22.208 0-40.208 17.992-40.208 40.187c0 15.694 8.997 29.281 22.119 35.9\"/><path d=\"M175.803 92.849c18.683 13.344 41.56 21.195 66.272 21.195V76.631c-13.794-2.937-26.005-10.141-35.186-20.162c-15.715-9.802-27.038-25.972-30.358-44.898h-34.643v189.843c-.079 22.132-18.049 40.052-40.21 40.052c-13.058 0-24.66-6.221-32.007-15.86c-13.12-6.618-22.118-20.206-22.118-35.898c0-22.193 18-40.187 40.208-40.187c4.255 0 8.356.662 12.203 1.882v-37.822c-47.692.985-86.047 39.933-86.047 87.834c0 23.912 9.551 45.589 25.053 61.428c13.985 9.385 30.82 14.86 48.934 14.86c48.545 0 87.9-39.335 87.9-87.857z\"/><path fill=\"#00f2ea\" d=\"M242.075 76.63V66.516a66.3 66.3 0 0 1-35.186-10.047a66.47 66.47 0 0 0 35.186 20.163M176.53 11.57a68 68 0 0 1-.728-5.457V0h-47.834v189.845c-.076 22.13-18.046 40.05-40.208 40.05a40.06 40.06 0 0 1-18.09-4.287c7.347 9.637 18.949 15.857 32.007 15.857c22.16 0 40.132-17.918 40.21-40.05V11.571zM99.966 113.58v-10.769a89 89 0 0 0-12.061-.818C39.355 101.993 0 141.327 0 189.845c0 30.419 15.467 57.227 38.971 72.996c-15.502-15.838-25.053-37.516-25.053-61.427c0-47.9 38.354-86.848 86.048-87.833\"/></svg>","<svg viewBox=\"0 0 256 256\"><defs><radialGradient id=\"igGrad\" cx=\"0.18\" cy=\"1.02\" r=\"1.15\"><stop offset=\"0\" stop-color=\"#FFD600\"/><stop offset=\"0.28\" stop-color=\"#FF7A00\"/><stop offset=\"0.55\" stop-color=\"#FF0069\"/><stop offset=\"0.8\" stop-color=\"#D300C5\"/><stop offset=\"1\" stop-color=\"#7638FA\"/></radialGradient></defs><path fill=\"url(#igGrad)\" d=\"M128 23.064c34.177 0 38.225.13 51.722.745c12.48.57 19.258 2.655 23.769 4.408c5.974 2.322 10.238 5.096 14.717 9.575s7.253 8.743 9.575 14.717c1.753 4.511 3.838 11.289 4.408 23.768c.615 13.498.745 17.546.745 51.723s-.13 38.226-.745 51.723c-.57 12.48-2.655 19.257-4.408 23.768c-2.322 5.974-5.096 10.239-9.575 14.718s-8.743 7.253-14.717 9.574c-4.511 1.753-11.289 3.839-23.769 4.408c-13.495.616-17.543.746-51.722.746s-38.228-.13-51.723-.746c-12.48-.57-19.257-2.655-23.768-4.408c-5.974-2.321-10.239-5.095-14.718-9.574c-4.479-4.48-7.253-8.744-9.574-14.718c-1.753-4.51-3.839-11.288-4.408-23.768c-.616-13.497-.746-17.545-.746-51.723s.13-38.225.746-51.722c.57-12.48 2.655-19.258 4.408-23.769c2.321-5.974 5.095-10.238 9.574-14.717c4.48-4.48 8.744-7.253 14.718-9.575c4.51-1.753 11.288-3.838 23.768-4.408c13.497-.615 17.545-.745 51.723-.745M128 0C93.237 0 88.878.147 75.226.77c-13.625.622-22.93 2.786-31.071 5.95c-8.418 3.271-15.556 7.648-22.672 14.764S9.991 35.738 6.72 44.155C3.555 52.297 1.392 61.602.77 75.226C.147 88.878 0 93.237 0 128s.147 39.122.77 52.774c.622 13.625 2.785 22.93 5.95 31.071c3.27 8.417 7.647 15.556 14.763 22.672s14.254 11.492 22.672 14.763c8.142 3.165 17.446 5.328 31.07 5.95c13.653.623 18.012.77 52.775.77s39.122-.147 52.774-.77c13.624-.622 22.929-2.785 31.07-5.95c8.418-3.27 15.556-7.647 22.672-14.763s11.493-14.254 14.764-22.672c3.164-8.142 5.328-17.446 5.95-31.07c.623-13.653.77-18.012.77-52.775s-.147-39.122-.77-52.774c-.622-13.624-2.786-22.929-5.95-31.07c-3.271-8.418-7.648-15.556-14.764-22.672S220.262 9.99 211.845 6.72c-8.142-3.164-17.447-5.328-31.071-5.95C167.122.147 162.763 0 128 0m0 62.27c-36.302 0-65.73 29.43-65.73 65.73s29.428 65.73 65.73 65.73c36.301 0 65.73-29.428 65.73-65.73c0-36.301-29.429-65.73-65.73-65.73m0 108.397c-23.564 0-42.667-19.103-42.667-42.667S104.436 85.333 128 85.333s42.667 19.103 42.667 42.667s-19.103 42.667-42.667 42.667m83.686-110.994c0 8.484-6.876 15.36-15.36 15.36s-15.36-6.876-15.36-15.36s6.877-15.36 15.36-15.36s15.36 6.877 15.36 15.36\"/></svg>","<svg viewBox=\"0 0 256 256\"><path fill=\"#0a66c2\" d=\"M218.123 218.127h-37.931v-59.403c0-14.165-.253-32.4-19.728-32.4c-19.756 0-22.779 15.434-22.779 31.369v60.43h-37.93V95.967h36.413v16.694h.51a39.91 39.91 0 0 1 35.928-19.733c38.445 0 45.533 25.288 45.533 58.186zM56.955 79.27c-12.157.002-22.014-9.852-22.016-22.009s9.851-22.014 22.008-22.016c12.157-.003 22.014 9.851 22.016 22.008A22.013 22.013 0 0 1 56.955 79.27m18.966 138.858H37.95V95.967h37.97zM237.033.018H18.89C8.58-.098.125 8.161-.001 18.471v219.053c.122 10.315 8.576 18.582 18.89 18.474h218.144c10.336.128 18.823-8.139 18.966-18.474V18.454c-.147-10.33-8.635-18.588-18.966-18.453\"/></svg>","<svg viewBox=\"0 0 256 250\"><path fill=\"#161614\" d=\"M128.001 0C57.317 0 0 57.307 0 128.001c0 56.554 36.676 104.535 87.535 121.46c6.397 1.185 8.746-2.777 8.746-6.158c0-3.052-.12-13.135-.174-23.83c-35.61 7.742-43.124-15.103-43.124-15.103c-5.823-14.795-14.213-18.73-14.213-18.73c-11.613-7.944.876-7.78.876-7.78c12.853.902 19.621 13.19 19.621 13.19c11.417 19.568 29.945 13.911 37.249 10.64c1.149-8.272 4.466-13.92 8.127-17.116c-28.431-3.236-58.318-14.212-58.318-63.258c0-13.975 5-25.394 13.188-34.358c-1.329-3.224-5.71-16.242 1.24-33.874c0 0 10.749-3.44 35.21 13.121c10.21-2.836 21.16-4.258 32.038-4.307c10.878.049 21.837 1.47 32.066 4.307c24.431-16.56 35.165-13.12 35.165-13.12c6.967 17.63 2.584 30.65 1.255 33.873c8.207 8.964 13.173 20.383 13.173 34.358c0 49.163-29.944 59.988-58.447 63.157c4.591 3.972 8.682 11.762 8.682 23.704c0 17.126-.148 30.91-.148 35.126c0 3.407 2.304 7.398 8.792 6.14C219.37 232.5 256 184.537 256 128.002C256 57.307 198.691 0 128.001 0m-80.06 182.34c-.282.636-1.283.827-2.194.39c-.929-.417-1.45-1.284-1.15-1.922c.276-.655 1.279-.838 2.205-.399c.93.418 1.46 1.293 1.139 1.931m6.296 5.618c-.61.566-1.804.303-2.614-.591c-.837-.892-.994-2.086-.375-2.66c.63-.566 1.787-.301 2.626.591c.838.903 1 2.088.363 2.66m4.32 7.188c-.785.545-2.067.034-2.86-1.104c-.784-1.138-.784-2.503.017-3.05c.795-.547 2.058-.055 2.861 1.075c.782 1.157.782 2.522-.019 3.08m7.304 8.325c-.701.774-2.196.566-3.29-.49c-1.119-1.032-1.43-2.496-.726-3.27c.71-.776 2.213-.558 3.315.49c1.11 1.03 1.45 2.505.701 3.27m9.442 2.81c-.31 1.003-1.75 1.459-3.199 1.033c-1.448-.439-2.395-1.613-2.103-2.626c.301-1.01 1.747-1.484 3.207-1.028c1.446.436 2.396 1.602 2.095 2.622m10.744 1.193c.036 1.055-1.193 1.93-2.715 1.95c-1.53.034-2.769-.82-2.786-1.86c0-1.065 1.202-1.932 2.733-1.958c1.522-.03 2.768.818 2.768 1.868m10.555-.405c.182 1.03-.875 2.088-2.387 2.37c-1.485.271-2.861-.365-3.05-1.386c-.184-1.056.893-2.114 2.376-2.387c1.514-.263 2.868.356 3.061 1.403\"/></svg>"];
+const QR = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><path fill=\"#FFFFFF\" d=\"M0 0h29v29H0z\"/><path stroke=\"#111318\" d=\"M0 0.5h7m3 0h6m2 0h3m1 0h7M0 1.5h1m5 0h1m3 0h2m1 0h4m3 0h1m1 0h1m5 0h1M0 2.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m3 0h2m1 0h1m1 0h3m1 0h1M0 3.5h1m1 0h3m1 0h1m1 0h5m1 0h2m1 0h1m4 0h1m1 0h3m1 0h1M0 4.5h1m1 0h3m1 0h1m1 0h4m3 0h2m2 0h2m1 0h1m1 0h3m1 0h1M0 5.5h1m5 0h1m1 0h1m3 0h1m4 0h2m1 0h1m1 0h1m5 0h1M0 6.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M8 7.5h3m3 0h1m1 0h1M0 8.5h1m1 0h5m2 0h2m1 0h1m3 0h3m3 0h5M1 9.5h1m2 0h2m1 0h1m3 0h5m1 0h8m3 0h1M2 10.5h3m1 0h1m4 0h1m1 0h5m4 0h1m1 0h1M2 11.5h1m1 0h1m3 0h1m1 0h4m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1M0 12.5h1m2 0h1m1 0h2m1 0h3m3 0h2m1 0h1m2 0h1m4 0h2M0 13.5h1m2 0h1m5 0h1m2 0h1m2 0h2m1 0h7m3 0h1M0 14.5h1m4 0h3m1 0h1m2 0h1m12 0h2M0 15.5h2m1 0h1m7 0h1m2 0h1m1 0h1m1 0h3m2 0h1m3 0h1M0 16.5h1m1 0h3m1 0h2m2 0h2m4 0h2m1 0h1m5 0h2M0 17.5h2m1 0h2m2 0h3m3 0h3m2 0h2m1 0h4m1 0h1m1 0h1M0 18.5h1m4 0h3m2 0h1m1 0h5m3 0h1m2 0h2m1 0h1M0 19.5h1m2 0h3m1 0h1m4 0h2m1 0h1m5 0h1m2 0h1m2 0h1M0 20.5h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h2m1 0h2m1 0h1m1 0h6m1 0h3M8 21.5h1m3 0h1m2 0h2m3 0h1m3 0h5M0 22.5h7m2 0h4m4 0h1m1 0h2m1 0h1m1 0h3M0 23.5h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3m3 0h1m2 0h1M0 24.5h1m1 0h3m1 0h1m1 0h2m2 0h1m3 0h1m1 0h1m1 0h5m1 0h1m1 0h1M0 25.5h1m1 0h3m1 0h1m1 0h2m2 0h4m1 0h3m1 0h1m3 0h2M0 26.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m2 0h3m3 0h7M0 27.5h1m5 0h1m5 0h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1M0 28.5h7m1 0h1m2 0h1m1 0h1m1 0h1m3 0h1m6 0h1\"/></svg>";
+
+/* ==========================================================================================
+   Slide markup. Each function turns its DECK entry into HTML. Classes are styled above.
+   ========================================================================================== */
+const m = (txt, cls='') => `<div class="mask ${cls}"><span class="in">${txt}</span></div>`;   // masked line
+const HTML = [
+  d => `<div class="cam">
+      <div class="s1-lock abs">
+        <div class="s1-markbox abs"><svg class="s1-mark" viewBox="0 0 120 120"><defs><clipPath id="mk1"><path d="${MARK_D}"/></clipPath></defs>
+          <g clip-path="url(#mk1)"><path d="${MARK_D}" fill="#0A5BD3"/><polygon class="sheen" points="-12,-10 16,-10 -14,130 -42,130" fill="#2D72DB"/></g></svg></div>
+        <div class="s1-wordbox abs"><div class="s1-wordin"><img src="media/handled-word-white.svg" alt="Handled"></div></div>
+      </div>
+      <div class="s1-tag abs mask"><span class="in">${d.tag} <b>${d.tagEnd}</b><i class="stopdot"></i></span></div>
+    </div>`,
+  // Intro (added Dec 3): headline, cobalt rule, three columns (problem, what we do, how we earn).
+  d => `<div class="cam">
+      <div class="s2i-head abs">${m(`${d.head}<i class="stopdot"></i>`)}</div>
+      <i class="s2i-rule abs"></i>
+      ${d.cols.map((c, i) => `<div class="s2i-col s2i-c${i} abs">${m(c.k, 's2i-k')}${m(c.t, 's2i-t')}</div>`).join('')}
+    </div>`,
+  d => `<div class="cam">
+      <div class="s2-stack abs">${d.words.map(w => m(w, 's2-l')).join('')}</div>
+      <div class="s2-pay abs">${d.payoff.map((w, i) => m(w, 's2-p s2-p' + i)).join('')}</div>
+    </div>`,
+  d => {
+    const strip = n => `<span class="roll"><span class="strip">${Array.from({length:n+1}, (_, i) => `<b>${i}</b>`).join('')}</span></span>`;
+    return `<div class="cam">
+      <div class="s3-div abs"></div>
+      <div class="s3-col s3-l abs">
+        <div class="s3-gap"></div>
+        <div class="s3-num"><span class="mask s3-word"><span class="in">${d.left.word}</span></span></div>
+        <div class="s3-label">${m(d.left.label)}</div>
+      </div>
+      <div class="s3-col s3-r abs">
+        <div class="s3-bar">${d.right.ticks.map((t, i, a) => `<div class="seg${i === a.length - 1 ? ' more' : ''}"><i class="f"></i><span class="tl">${t}</span></div>`).join('')}</div>
+        <div class="s3-num tn">${strip(d.right.n)}<span class="mask s3-days"><span class="in">${d.right.unit}</span></span></div>
+        <div class="s3-label">${m(d.right.label)}</div>
+      </div>
+      <div class="src">${m(d.source)}</div>
+    </div>`;
+  },
+  d => `<div class="cam">
+      <div class="s4-big abs"><span class="s4-n tn">0</span>
+        <span class="s4-pctbox"><svg viewBox="0 0 240 317"><circle class="st" pathLength="1" cx="68" cy="66" r="40" transform="rotate(-90 68 66)"/>
+          <line class="st" pathLength="1" x1="205" y1="4" x2="35" y2="313"/>
+          <circle class="st" pathLength="1" cx="172" cy="251" r="40" transform="rotate(-90 172 251)"/></svg></span></div>
+      <div class="s4-line abs">${d.lines.map(l => m(l)).join('')}</div>
+      <div class="src">${m(d.source)}</div>
+    </div>`,
+  d => {
+    const c = d.cards;
+    const chars = [...d.head].map(ch => `<span class="ch">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+    return `<div class="s5-half top"></div><div class="s5-half bot"></div>
+    <div class="cam">
+      <div class="s5-head abs">${chars}<i class="s5-caret"></i></div>
+      <div class="s5-world abs"><div class="s5-plane">
+        <i class="s5-base"></i>
+        <div class="s5-card s5-c0" style="left:0"><div class="lbl">${c.describe}</div>
+          ${c.inputs.map((t, i) => `<div class="s5-row">${[ICON.photo, ICON.text, ICON.voice][i]}<span>${t}</span></div>`).join('')}</div>
+        <i class="s5-wire" style="left:348px"></i>
+        <div class="s5-card s5-c1" style="left:420px"><div class="lbl">${c.found}</div>
+          <div class="s5-price">${c.foundValue}</div><span class="s5-chip">${c.trade}</span><div class="s5-note">${c.fixNote}</div></div>
+        <i class="s5-wire" style="left:768px"></i>
+        <div class="s5-card s5-c2" style="left:840px"><div class="lbl">${c.pros}</div>
+          ${c.proTimes.map(([t, n], i) => `<div class="s5-pro${i === 0 ? ' best' : ''}"><i class="av"></i><span class="when">${t}</span><span class="cost"><b>${'$'.repeat(n)}</b>${'$'.repeat(3 - n)}</span></div>`).join('')}</div>
+        <i class="s5-wire" style="left:1188px"></i>
+        <div class="s5-card s5-c3 done" style="left:1260px"><div class="s5-check">${ICON.check}</div><div class="s5-booked">${c.booked}</div></div>
+      </div></div>
+    </div>`;
+  },
+  d => `<div class="cam">
+      <div class="s6-a abs">${m(d.a[0].split(' ').map(w => `<span class="wd">${w}</span>`).join(' '), 'l1')}${m(d.a[1], 'l2')}</div>
+      <div class="s6-b abs">${m(`${d.b} <span class="cb">${d.bEnd}<i class="ul"></i></span>`)}</div>
+    </div>`,
+  d => `<div class="s7-tint"></div><div class="cam">
+      <div class="s7-h abs">${m(`<span class="hl">${d.head}</span>${d.headEnd}`)}</div>
+      <div class="s7-world abs"><div class="s7-plane">
+        ${Array.from({length:7}, (_, i) => `<div class="s7-tile${i === 4 ? ' miss' : ''}" style="left:${i * 235}px">${ICON.phone}
+          ${i === 4 ? '<i class="s7-ring"></i><i class="s7-ring"></i>' : ''}
+          <div class="s7-tag"><span class="t0">${i === 4 ? d.missed : d.answered}</span>${i === 4 ? `<span class="t1">${d.picked}</span>` : ''}</div></div>`).join('')}
+        <div class="s7-bubble" style="left:${4 * 235 + 95 - 310}px">${d.bubble}</div>
+      </div></div>
+      <div class="s7-foot abs">${m(d.foot)}</div>
+      <div class="src">${m(d.source)}</div>
+    </div>`,
+  d => `<div class="cam">
+      <div class="s8-left abs">
+        <div class="s8-city"><svg class="s8-pin" viewBox="0 0 84 110"><path d="M42 106C16 72 4 56 4 40a38 38 0 0 1 76 0c0 16-12 32-38 66z" fill="#0A5BD3"/><circle cx="42" cy="40" r="14" fill="#000"/></svg>
+          <div class="s8-word">${[...d.city].map(ch => `<span class="mask"><span class="in">${ch}</span></span>`).join('')}</div></div>
+        <div class="s8-cap">${m(d.cap)}</div>
+        <div class="s8-chips">${d.chips.map(t => `<span class="s8-chip">${t}</span>`).join('')}</div>
+      </div>
+      <div class="s8-grid abs">
+        ${[0, 1, 2].map(i => `<div class="s8-t s8-t${i}"><svg viewBox="0 0 120 120"><path d="${MARK_D}" fill="none" stroke="#3A3F4B" stroke-width="4"/></svg></div>`).join('')}
+        <div class="s8-t s8-t3">${mark('#FFFFFF')}</div>
+      </div>
+      <div class="s8-stat abs">${m(`<span class="hl">${d.statHl}</span>${d.stat}`)}</div>
+      <div class="src">${m(d.source)}</div>
+    </div>`,
+  d => `<div class="cam">
+      <div class="s9-div abs"></div>
+      <div class="s9-col s9-l abs">${m(d.leftLabel, 's9-lbl')}<div class="s9-big"><span class="mask"><span class="in">${d.leftBig}</span></span></div></div>
+      <div class="s9-col s9-r abs">${m(d.rightLabel, 's9-lbl')}<div class="s9-big tn">${d.rightBig}</div>
+        <span class="s9-pill"><span>${d.pill}</span></span>${m(d.note, 's9-note')}</div>
+      <div class="s9-line abs">${m(d.line.split(' ').map(w => `<span class="wd">${w}</span>`).join(' '))}</div>
+      <div class="src">${m(d.source)}</div>
+    </div>`,
+  d => `<div class="cam">
+      <div class="s10-l abs">
+        <div class="s10-num"><span class="s10-n tn">0</span>${m(`of ${d.of}`, 's10-of')}</div>
+        <div class="s10-line">${m(d.line)}</div>
+        <div class="s10-chip"><i></i>${d.chip}</div>
+      </div>
+      <div class="s10-grid abs">${'<i></i>'.repeat(d.of)}</div>
+      <div class="s10-gcap abs">${m(d.gridCap)}</div>
+      <div class="src">${m(d.source)}</div>
+    </div>`,
+  d => `<div class="cam">
+      <div class="s11-a abs">${m(d.a)}</div>
+      <div class="s11-b abs">${m(d.b)}</div>
+      <div class="s11-markbox abs"><div class="in">${mark('#0A5BD3')}</div></div>
+      <div class="s11-close abs mask"><span class="in">${d.close.split(' ').map(w => `<span class="wd">${w}</span>`).join(' ')} <span class="wd">${d.closeEnd}</span><i class="stopdot"></i></span></div>
+    </div>`,
+  d => `<div class="cam">
+      <div class="s12-left abs">
+        <div class="mask"><span class="in">${mark('#0A5BD3', ' class="s12-mark"')}</span></div>
+        <div class="s12-labs">${d.labels.map(t => `<span>${t}</span>`).join('')}</div>
+        <div class="s12-subs">${d.subs.map(t => `<span>${t}</span>`).join('')}</div>
+      </div>
+      <div class="s12-world abs"><div class="s12-phone"><div class="s12-screen"><i class="s12-island"></i>
+        <video class="cut" src="media/demo-cut.mp4" muted playsinline preload="auto"></video></div></div></div>
+    </div>
+    <div class="s12-full"><video class="full" src="media/demo-highlights.mp4" muted playsinline preload="metadata"></video></div>
+    <div class="s12-live">${mark('#0A5BD3')}${m(d.live, 't')}${m(d.liveSub, 's')}</div>`,
+  // Slide 14 (added Dec 3): contact. Questions and email, the social handle with one tile per platform, and a QR code to the site.
+  d => `<div class="cam">
+      <div class="s14-left abs">
+        ${m(d.q, 's14-q')}
+        <div class="s14-mail"><div class="mask"><span class="in">${d.email}</span></div><i class="s14-ul"></i></div>
+        ${m(`${d.follow} <b>${d.handle}</b> ${d.everywhere}`, 's14-follow')}
+        <div class="s14-row">${d.socials.map((s, i) => `<div class="s14-soc"><div class="s14-tile" aria-label="${s}">${SOC[i]}</div><span class="s14-lab">${s}</span></div>`).join('')}</div>
+      </div>
+      <div class="s14-right abs">
+        <div class="s14-qr"><div class="s14-code">${QR}</div><i class="s14-scanline"></i></div>
+        ${m(d.site, 's14-site')}${m(d.scan, 's14-scan')}
+      </div>
+    </div>`
+];
+const GROUND = ['k','k','k','w','c s4','','k','w','k','w s9','c','k','k','w'];   // ground per slide: black, off-white, cobalt (slide 5 paints its own halves)
+
+/* ==========================================================================================
+   Helpers
+   ========================================================================================== */
+const stage = document.getElementById('stage'), dot = document.getElementById('dot'), fxLayer = document.getElementById('fx');
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+// Layout position of an element inside the stage, ignoring any transforms (so camera moves never skew a measurement).
+function posIn(el, root = stage) { let x = 0, y = 0, n = el; while (n && n !== root) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; }
+// Put a temporary effect element (disc, strips) into the effects layer above all slides.
+function fx(html) { const t = document.createElement('div'); t.innerHTML = html; const el = t.firstElementChild; fxLayer.appendChild(el); return el; }
+const ins = el => $$('.in', el);
+const E = { out:'expo.out', io:'power3.inOut', in:'power3.in', pop:'back.out(2.2)', amb:'sine.inOut' };   // easing tokens by name (technique library)
+
+// Build the slides from the DECK once.
+const SL = DECK.map((d, i) => { const el = document.createElement('section'); el.className = 'slide ' + GROUND[i]; el.innerHTML = HTML[i](d); stage.insertBefore(el, dot); return { el, i, d }; });
+
+/* ==========================================================================================
+   BUILDS: what each slide does by itself on entry (1.5 to 4 s). Each returns a paused-free timeline
+   that the transition places at the right moment. Start states are set immediately with gsap.set,
+   motion is added with tl.to, so a build can be dropped into any transition.
+   ========================================================================================== */
+// Slide 2 bullet points for the hopping dot: left of each word, at x-height.
+function s2Points(el) { return $$('.s2-l, .s2-p0', el).map(l => { const p = posIn(l); const fs = parseFloat(getComputedStyle(l).fontSize); return { x: p.x - fs * 0.42, y: p.y + fs * 0.06 + fs * 0.62 }; }); }
+
+const BUILD = [
+  // 1. Seed dot opens into the house mark (iris), the wordmark slides out from behind it, tagline rises, cobalt stop drops in, one flat sheen.
+  (el) => {
+    const tl = gsap.timeline(), lock = $('.s1-lock', el), mk = $('.s1-mark', el), w = $('.s1-wordin', el), tag = $('.s1-tag .in', el), stop = $('.s1-tag .stopdot', el), sh = $('.sheen', el);
+    gsap.set(lock, { x: 343 }); gsap.set(mk, { clipPath: 'circle(5% at 50% 50%)', opacity: 1 }); gsap.set(w, { xPercent: -101 });
+    gsap.set(tag, { yPercent: 115 }); gsap.set(stop, { y: -90 }); gsap.set(sh, { x: 0 });
+    gsap.set(dot, { x: 960, y: 420, scale: 1, opacity: 1 });
+    tl.to(mk, { clipPath: 'circle(72% at 50% 50%)', duration: .8, ease: E.out }, .2)
+      .to(dot, { opacity: 0, duration: .15 }, .32)
+      .to(lock, { x: 0, duration: .85, ease: E.io }, .6)
+      .to(w, { xPercent: 0, duration: 1, ease: E.out }, .68)
+      .to(tag, { yPercent: 0, duration: .8, ease: E.out }, 1.35)
+      .to(stop, { y: 0, duration: .5, ease: E.pop }, 1.9)
+      .to(sh, { x: 150, duration: 1.1, ease: 'power2.inOut' }, 2.35);
+    return tl;
+  },
+  // Intro (added Dec 3). The rule grows from its left end (where the carrier dot lands), the headline and
+  // the three columns rise from their masks, left to right. o.dot: the dot is already sitting on the rule's start.
+  (el, o = {}) => {
+    const tl = gsap.timeline(), rule = $('.s2i-rule', el), head = $('.s2i-head .in', el), ks = $$('.s2i-k .in', el), ts = $$('.s2i-t .in', el);
+    gsap.set(rule, { scaleX: 0 }); gsap.set([head, ...ks, ...ts], { yPercent: 115 });
+    if (o.dot) tl.to(dot, { opacity: 0, duration: .12 }, .06);   // the dot hands over to the rule as it starts to grow
+    tl.to(rule, { scaleX: 1, duration: .9, ease: E.io }, 0)
+      .to(head, { yPercent: 0, duration: .8, ease: E.out }, .1)
+      .to(ks, { yPercent: 0, duration: .6, ease: E.out, stagger: .22 }, .35)
+      .to(ts, { yPercent: 0, duration: .8, ease: E.out, stagger: .22 }, .5);
+    return tl;
+  },
+  // 2. Kinetic list: each word rises from its mask as the cobalt dot hops to it; spent words dim; "Wait." arrives slowly. Then the old way recedes and the promise rises.
+  (el, o = {}) => {
+    const tl = gsap.timeline(), lines = $$('.s2-l .in', el), pay = $$('.s2-p .in', el), stack = $('.s2-stack', el), P = s2Points(el);
+    gsap.set(lines, { yPercent: 115, color: '#F5F5F7' }); gsap.set(pay, { yPercent: 115 }); gsap.set(stack, { scale: 1, opacity: 1 });
+    if (!o.dot) { gsap.set(dot, { x: P[0].x, y: P[0].y, scale: .5, opacity: 0 }); tl.to(dot, { scale: 1, opacity: 1, duration: .3, ease: E.out }, 0); }
+    const at = [.3, .8, 1.25, 1.72];
+    lines.forEach((n, i) => {
+      if (i) tl.to(dot, { x: P[i].x, y: P[i].y, duration: .3, ease: E.io }, at[i] - .14).to(lines[i - 1], { color: '#969CA7', duration: .35 }, at[i]);
+      tl.to(n, { yPercent: 0, duration: i === 3 ? 1.05 : .6, ease: i === 3 ? 'power4.out' : E.out }, at[i]);
+    });
+    tl.to(stack, { scale: .94, opacity: .78, duration: .7, ease: E.io }, 2.8)
+      .to(dot, { x: P[4].x - 4, y: P[4].y + 4, scale: .8, duration: .55, ease: E.io }, 2.8)
+      .to(pay, { yPercent: 0, duration: .7, ease: E.out, stagger: .22 }, 3.02);
+    return tl;
+  },
+  // 3. Divider draws, "Majority" rises from its mask, the 2 rolls like a counter, the day segments fill one by one.
+  (el) => {
+    const tl = gsap.timeline(), strips = $$('.strip', el), ofs = $$('.s3-word .in, .s3-days .in', el), labels = $$('.s3-label .in', el),
+      segs = $$('.s3-bar .seg', el), fills = $$('.s3-bar .f', el), tls = $$('.s3-bar .tl', el), div = $('.s3-div', el), src = $('.src .in', el);
+    gsap.set(strips, { y: 0 }); gsap.set(div, { scaleY: 0 });
+    gsap.set([...ofs, ...labels, src], { yPercent: 115 }); gsap.set(segs, { opacity: 0, y: 6 }); gsap.set(fills, { scaleX: 0 }); gsap.set(tls, { opacity: 0, y: 8 });
+    const roll = (s, at, dur) => tl.to(s, { y: -230 * (s.children.length - 1), duration: dur, ease: 'power4.out' }, at);   // 230 = .roll height in CSS
+    tl.to(div, { scaleY: 1, duration: .8, ease: E.io }, 0);
+    tl.to(ofs[0], { yPercent: 0, duration: .9, ease: E.out }, .2)
+      .to(labels[0], { yPercent: 0, duration: .7, ease: E.out }, .6);
+    roll(strips[0], 1.0, .85); tl.to(ofs[1], { yPercent: 0, duration: .6, ease: E.out }, 1.12)
+      .to(segs, { opacity: 1, y: 0, duration: .4, ease: E.out, stagger: .08 }, 1.0)
+      // Day by day: each day fills, then its label lands; the hatched "Day 3+" label lands last.
+      .to(fills[0], { scaleX: 1, duration: .65, ease: 'power2.inOut' }, 1.25).to(tls[0], { opacity: 1, y: 0, duration: .35, ease: E.out }, 1.7)
+      .to(fills[1], { scaleX: 1, duration: .65, ease: 'power2.inOut' }, 1.9).to(tls[1], { opacity: 1, y: 0, duration: .35, ease: E.out }, 2.35)
+      .to(tls[2], { opacity: 1, y: 0, duration: .35, ease: E.out }, 2.6)
+      .to(labels[1], { yPercent: 0, duration: .7, ease: E.out }, 1.6)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 2.1);
+    return tl;
+  },
+  // 4. Camera tilts up into the number; it rises and counts 0 to 45; the percent sign draws itself; the line rises.
+  (el) => {
+    const tl = gsap.timeline(), cam = $('.cam', el), big = $('.s4-big', el), n = $('.s4-n', el), st = $$('.s4-pctbox .st', el), lines = $$('.s4-line .in', el), src = $('.src .in', el);
+    const d = DECK[4], o = { v: 0 };
+    gsap.set(cam, { rotationX: 9, transformPerspective: 2200, transformOrigin: '50% 70%' });
+    gsap.set(big, { clipPath: 'inset(100% -10% -20% -10%)' }); gsap.set(n, { y: 140 }); n.textContent = '0';
+    gsap.set(st, { strokeDashoffset: 1 }); gsap.set([...lines, src], { yPercent: 115 });
+    tl.to(cam, { rotationX: 0, duration: 2.4, ease: E.out }, 0)
+      .to(big, { clipPath: 'inset(-20% -10% -20% -10%)', duration: .9, ease: E.out }, 0)
+      .to(n, { y: 0, duration: 1, ease: E.out }, 0)
+      .to(o, { v: d.n, duration: 1.2, ease: 'power2.inOut', onUpdate: () => { n.textContent = Math.round(o.v); } }, .05)
+      .to(st, { strokeDashoffset: 0, duration: .55, ease: 'power2.out', stagger: .14 }, .85)
+      .to(lines, { yPercent: 0, duration: .8, ease: E.out, stagger: .12 }, 1.3)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 1.85);
+    return tl;
+  },
+  // 5. Headline types itself behind a cobalt caret; the plane swings into place; the floor line draws; four cards arrive four different ways along a wire.
+  (el) => {
+    const tl = gsap.timeline(), chs = $$('.s5-head .ch', el), caret = $('.s5-caret', el), plane = $('.s5-plane', el), base = $('.s5-base', el),
+      c = $$('.s5-card', el), wires = $$('.s5-wire', el), rows = $$('.s5-c0 .s5-row', el), pros = $$('.s5-pro', el), price = $('.s5-price', el), chip = $('.s5-chip', el),
+      note = $('.s5-note', el), check = $('.ck', el), booked = $('.s5-booked', el);
+    gsap.set(chs, { opacity: 0 }); gsap.set(caret, { x: 0, opacity: 1 });
+    gsap.set(plane, { rotationY: -26, rotationX: 9, transformOrigin: '50% 60%' }); gsap.set(base, { scaleX: 0 });
+    gsap.set(c[0], { scaleY: .03, transformOrigin: '50% 100%' }); gsap.set(rows, { opacity: 0, x: -24 });
+    gsap.set(c[1], { rotationX: -92, transformOrigin: '50% 100%' }); gsap.set([price, chip, note], { opacity: 0, y: 18 });
+    gsap.set(c[2], { x: -420, opacity: 0 }); gsap.set(pros, { y: 26, opacity: 0 });
+    gsap.set(c[3], { scale: .9, opacity: 0, transformOrigin: '0% 50%' }); gsap.set(check, { strokeDashoffset: 1 }); gsap.set(booked, { yPercent: 40, opacity: 0 });
+    gsap.set(wires, { scaleX: 0 });
+    chs.forEach((ch, i) => { const t = .05 + i * .035; tl.set(ch, { opacity: 1 }, t).set(caret, { x: ch.offsetLeft + ch.offsetWidth + 6 }, t); });
+    tl.to(caret, { opacity: 0, duration: .12, repeat: 3, yoyo: true }, .75).to(caret, { opacity: 0, duration: .2 }, 1.4)
+      .to(plane, { rotationY: -12, duration: 2.6, ease: E.out }, .15)
+      .to(base, { scaleX: 1, duration: .8, ease: E.io }, .2)
+      .to(c[0], { scaleY: 1, duration: .6, ease: E.out }, .4).to(rows, { opacity: 1, x: 0, duration: .45, ease: E.out, stagger: .08 }, .75)
+      .to(wires[0], { scaleX: 1, duration: .28, ease: E.io }, 1.0)
+      .to(c[1], { rotationX: 0, duration: .7, ease: E.out }, 1.15).to([price, chip, note], { opacity: 1, y: 0, duration: .5, ease: E.out, stagger: .1 }, 1.45)
+      .to(wires[1], { scaleX: 1, duration: .28, ease: E.io }, 1.85)
+      .to(c[2], { x: 0, opacity: 1, duration: .6, ease: E.out }, 2.0).to(pros, { y: 0, opacity: 1, duration: .4, ease: E.out, stagger: .07 }, 2.2)
+      .to(wires[2], { scaleX: 1, duration: .28, ease: E.io }, 2.62)
+      .to(c[3], { scale: 1, opacity: 1, duration: .5, ease: E.pop }, 2.8)
+      .to(check, { strokeDashoffset: 0, duration: .35, ease: 'power2.out' }, 3.05)
+      .to(booked, { yPercent: 0, opacity: 1, duration: .45, ease: E.out }, 3.1);
+    return tl;
+  },
+  // 6. The first line rises dark and lights word by word; then focus racks to the answer, which carries a drawn cobalt underline.
+  (el) => {
+    const tl = gsap.timeline(), a = $('.s6-a', el), bBox = $('.s6-b', el), l = $$('.s6-a .in', el), wds = $$('.s6-a .wd', el), b = $('.s6-b .in', el), ul = $('.s6-b .ul', el);
+    gsap.set(l, { yPercent: 115 }); gsap.set(wds, { color: '#3A3E47' }); gsap.set(a, { scale: 1, opacity: 1 });
+    gsap.set(bBox, { scale: 1.05, opacity: 0, y: 24 }); gsap.set(b, { yPercent: 0 }); gsap.set(ul, { scaleX: 0 });
+    tl.to(l[0], { yPercent: 0, duration: .65, ease: E.out }, 0)
+      .to(wds, { color: '#F5F5F7', duration: .22, ease: 'power2.out', stagger: .13 }, .35)
+      .to(l[1], { yPercent: 0, duration: .65, ease: E.out }, .9)
+      .to(a, { scale: .97, opacity: .75, duration: .8, ease: E.io }, 1.75)
+      .to(bBox, { scale: 1, opacity: 1, y: 0, duration: .9, ease: E.out }, 1.85)
+      .to(ul, { scaleX: 1, duration: .5, ease: E.io }, 2.55);
+    return tl;
+  },
+  // 7. Seven calls cascade onto a tilted desk; six get answered; one goes cobalt and rings twice; the AI receptionist picks it up.
+  (el) => {
+    const tl = gsap.timeline(), h = $('.s7-h .in', el), plane = $('.s7-plane', el), tiles = $$('.s7-tile', el), miss = $('.s7-tile.miss', el),
+      tags = $$('.s7-tile:not(.miss) .s7-tag span', el), mTag = $$('.miss .s7-tag span', el), rings = $$('.s7-ring', el), bub = $('.s7-bubble', el),
+      foot = $('.s7-foot .in', el), src = $('.src .in', el);
+    gsap.set([h, foot, src], { yPercent: 115 }); gsap.set(plane, { rotationX: 30, scale: 1, transformPerspective: 2000 });
+    gsap.set(tiles, { y: 70, rotationX: -50, opacity: 0, backgroundColor: '#FFFFFF', color: '#111318' }); gsap.set([...tags, ...mTag], { yPercent: 100 });
+    gsap.set(rings, { scale: 1, opacity: 0 }); gsap.set(bub, { scale: .86, y: 30, opacity: 0, transformOrigin: '50% 100%' });
+    tl.to(h, { yPercent: 0, duration: .7, ease: E.out }, 0)
+      .to(plane, { rotationX: 22, duration: 1.6, ease: E.out }, 0)
+      .to(tiles, { y: 0, rotationX: 0, opacity: 1, duration: .7, ease: E.out, stagger: .07 }, .2)
+      .to(tags, { yPercent: 0, duration: .4, ease: E.out, stagger: .06 }, .85)
+      .to(miss, { backgroundColor: '#0A5BD3', color: '#FFFFFF', duration: .3, ease: 'power2.out' }, 1.25)
+      .to(mTag[0], { yPercent: 0, color: '#FFFFFF', duration: .4, ease: E.out }, 1.3)
+      .fromTo(rings, { scale: 1, opacity: .9 }, { scale: 1.7, opacity: 0, duration: .8, ease: 'power2.out', stagger: .4, immediateRender: false }, 1.4)
+      .to(bub, { scale: 1, y: 0, opacity: 1, duration: .55, ease: E.out }, 2.35)
+      .to(mTag[0], { yPercent: -100, duration: .35, ease: 'power2.in' }, 2.45).to(mTag[1], { yPercent: -100, color: '#FFFFFF', duration: .4, ease: E.out }, 2.6)
+      .to(foot, { yPercent: 0, duration: .7, ease: E.out }, 2.75)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 3.0);
+    return tl;
+  },
+  // 8. Camera tracks sideways in three layers to the city; letters rise one by one; the pin drops; chips draw out; three grey homes deal out from behind the cobalt one.
+  (el, o = {}) => {
+    const tl = gsap.timeline(), left = $('.s8-left', el), chars = $$('.s8-word .in', el), pin = $('.s8-pin', el), cap = $('.s8-cap .in', el), chips = $$('.s8-chip', el),
+      t3 = $('.s8-t3', el), t3m = $('.s8-t3 svg', el), others = [$('.s8-t0', el), $('.s8-t1', el), $('.s8-t2', el)], stat = $('.s8-stat .in', el), src = $('.src .in', el);
+    // Two-speed lateral track (no tilt: slide 7 already tilts). Left column travels 120 px, the grid 60 px the other way,
+    // the stat line 40 px: three layers at three speeds. When the slide-7 card has just landed as the cobalt tile, the grid holds still.
+    const grid = $('.s8-grid', el), statBox = $('.s8-stat', el);
+    gsap.set(left, { x: 120 }); gsap.set(grid, { x: o.fromTile ? 0 : -60 }); gsap.set(statBox, { x: 40 });
+    gsap.set(chars, { yPercent: 115 }); gsap.set(pin, { y: -60, opacity: 0 });
+    gsap.set([cap, stat, src], { yPercent: 115 }); gsap.set(chips, { clipPath: 'inset(0% 100% 0% 0% round 999px)' });
+    gsap.set(others, { x: (i) => [234, 0, 234][i], y: (i) => [234, 234, 0][i], scale: .96 });
+    if (o.fromTile) { gsap.set(t3, { scale: 1, opacity: 1 }); gsap.set(t3m, { scale: .86, opacity: 0 }); }
+    else { gsap.set(t3, { scale: .9, opacity: 0 }); gsap.set(t3m, { scale: 1, opacity: 1 }); tl.to(t3, { scale: 1, opacity: 1, duration: .5, ease: E.pop }, 0); }
+    tl.to(t3m, { scale: 1, opacity: 1, duration: .5, ease: E.out }, o.fromTile ? .25 : 0)
+      .to(others, { x: 0, y: 0, scale: 1, duration: .75, ease: E.out, stagger: .09 }, .3)
+      .to(left, { x: 0, duration: 2.2, ease: E.out }, 0)
+      .to(grid, { x: 0, duration: 2.2, ease: E.out }, 0)
+      .to(statBox, { x: 0, duration: 1.6, ease: E.out }, 1.6)
+      .to(chars, { yPercent: 0, duration: .7, ease: E.out, stagger: .04 }, .1)
+      .to(pin, { y: 0, opacity: 1, duration: .55, ease: E.pop }, .55)
+      .to(cap, { yPercent: 0, duration: .6, ease: E.out }, .95)
+      .to(chips, { clipPath: 'inset(0% 0% 0% 0% round 999px)', duration: .7, ease: E.io, stagger: .16 }, 1.1)
+      .to(stat, { yPercent: 0, duration: .7, ease: E.out }, 1.75)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 2.1);
+    return tl;
+  },
+  // 9. Camera settles out of a slight roll; "Free" slides out sideways; "12%" smear-slams in; the pill draws out; the promise rises word by word.
+  (el) => {
+    const tl = gsap.timeline(), cam = $('.cam', el), div = $('.s9-div', el), lbls = $$('.s9-lbl .in', el), free = $('.s9-l .s9-big .in', el), big = $('.s9-r .s9-big', el),
+      pill = $('.s9-pill', el), pillT = $('.s9-pill span', el), note = $('.s9-note .in', el), wds = $$('.s9-line .wd', el), src = $('.src .in', el);
+    gsap.set(cam, { rotation: -1.6, scale: 1.035, transformOrigin: '50% 50%' }); gsap.set(div, { scaleY: 0 });
+    gsap.set([...lbls, note, src], { yPercent: 115 }); gsap.set(free, { xPercent: -105 });
+    gsap.set(big, { x: 170, scaleX: 1.32, opacity: 0 }); gsap.set(pill, { clipPath: 'inset(0% 100% 0% 0% round 999px)' }); gsap.set(pillT, { opacity: 1 });
+    gsap.set($('.s9-line .in', el), { yPercent: 0 }); gsap.set(wds, { yPercent: 120, opacity: 0 });
+    tl.to(cam, { rotation: 0, scale: 1, duration: 1.9, ease: E.out }, 0)
+      .to(div, { scaleY: 1, duration: .8, ease: E.io }, .05)
+      .to(lbls, { yPercent: 0, duration: .6, ease: E.out, stagger: .3 }, .15)
+      .to(free, { xPercent: 0, duration: .85, ease: E.out }, .3)
+      .to(big, { x: 0, scaleX: 1, opacity: 1, duration: .55, ease: 'power4.out' }, .7)
+      .to(pill, { clipPath: 'inset(0% 0% 0% 0% round 999px)', duration: .65, ease: E.io }, 1.05)
+      .to(note, { yPercent: 0, duration: .6, ease: E.out }, 1.4)
+      .to(wds, { yPercent: 0, opacity: 1, duration: .55, ease: E.out, stagger: .08 }, 1.65)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 2.2);
+    return tl;
+  },
+  // 10. Starts macro on the test grid; squares fill in a diagonal wave while the count climbs to 116; four stay empty; camera pulls wide to the number.
+  (el) => {
+    const tl = gsap.timeline(), cam = $('.cam', el), cells = $$('.s10-grid i', el), n = $('.s10-n', el), of = $('.s10-of .in', el), line = $('.s10-line .in', el),
+      chip = $('.s10-chip', el), gcap = $('.s10-gcap .in', el), src = $('.src .in', el), d = DECK[10];
+    const miss = new Set([27, 58, 89, 106]);   // the four emergencies the check missed (positions are illustrative)
+    const hit = cells.filter((_, i) => !miss.has(i)).sort((a, b) => wave(a) - wave(b));
+    function wave(c) { const i = cells.indexOf(c); return (i % 12) + Math.floor(i / 12); }
+    const o = { v: 0 };
+    cells.forEach(c => c.classList.remove('on')); n.textContent = '0';
+    gsap.set(cam, { scale: 1.45, transformOrigin: '1499px 515px' }); gsap.set(cells, { scale: 1 });
+    gsap.set([of, line, gcap, src], { yPercent: 115 }); gsap.set(chip, { scale: .92, opacity: 0, transformOrigin: '0% 50%' });
+    const io = gsap.parseEase('power1.inOut');   // the wave and the count share one curve, so the number tracks the squares
+    hit.forEach((c, k) => tl.call(() => c.classList.add('on'), null, .15 + 1.9 * io(k / hit.length)));
+    tl.to(o, { v: d.n, duration: 1.9, ease: 'power1.inOut', onUpdate: () => { n.textContent = Math.round(o.v); } }, .15)
+      .to(cam, { scale: 1, duration: 2.5, ease: E.io }, .2)
+      .to(gcap, { yPercent: 0, duration: .6, ease: E.out }, .5)
+      .to(of, { yPercent: 0, duration: .6, ease: E.out }, 1.7)
+      .to(line, { yPercent: 0, duration: .7, ease: E.out }, 1.95)
+      .to(chip, { scale: 1, opacity: 1, duration: .5, ease: E.pop }, 2.3)
+      .to(src, { yPercent: 0, duration: .6, ease: E.out }, 2.6);
+    return tl;
+  },
+  // 11. Two beats. Beat one (on entry): the mirrored pair, one line from the left, one from the right, with the cobalt dot
+  //     between them. It HOLDS while Mahfuz says the pair. Beat two (the next click, see `step`): the lines part like doors
+  //     around the dot, the mark rises, the close line rises, and the dot travels down to become its full stop.
+  //     o.dot = true when the 10 to 11 transition has already delivered the dot to the centre.
+  (el, o = {}) => {
+    const tl = gsap.timeline(), a = $('.s11-a .in', el), b = $('.s11-b .in', el), mk = $('.s11-markbox .in', el), wds = $$('.s11-close .wd', el),
+      stop = $('.s11-close .stopdot', el);
+    gsap.set(a, { xPercent: -105, yPercent: 0 }); gsap.set(b, { xPercent: 105, yPercent: 0 }); gsap.set(mk, { yPercent: 110 });
+    gsap.set($('.s11-close .in', el), { yPercent: 0 }); gsap.set(wds, { yPercent: 120 }); gsap.set(stop, { opacity: 0 });
+    const sp = posIn(stop), sx = sp.x + sp.w / 2, sy = sp.y + sp.h / 2;
+    if (!o.dot) { gsap.set(dot, { x: 960, y: 455, scale: .5, opacity: 0 }); tl.to(dot, { scale: 1, opacity: 1, duration: .3, ease: E.out }, .2); }
+    tl.to(a, { xPercent: 0, duration: .85, ease: E.out }, 0)
+      .to(b, { xPercent: 0, duration: .85, ease: E.out }, .35);
+    // Beat two, run by next() on the following click. Times are relative to that click.
+    step = () => gsap.timeline()
+      .to(a, { yPercent: -120, duration: .45, ease: E.in }, 0)
+      .to(b, { yPercent: 120, duration: .45, ease: E.in }, 0)
+      .to(mk, { yPercent: 0, duration: .8, ease: E.out }, .2)
+      .to(wds, { yPercent: 0, duration: .7, ease: E.out, stagger: .08 }, .3)
+      .to(dot, { x: sx, y: sy, duration: .5, ease: E.io }, .75)
+      .set(stop, { opacity: 1 }, 1.25).set(dot, { opacity: 0 }, 1.25);
+    return tl;
+  },
+  // 12. The phone rises in 3D from below the frame; labels rise; the demo cut plays muted. Label swaps from Homeowner to Pro with the footage.
+  (el) => {
+    const tl = gsap.timeline(), ph = $('.s12-phone', el), mkIn = $('.s12-left .mask .in', el), labs = $$('.s12-labs span', el), subs = $$('.s12-subs span', el), v = $('video.cut', el);
+    gsap.set(ph, { y: 1150, rotationX: 32, rotationY: -18, transformPerspective: 2200 });
+    gsap.set(mkIn, { yPercent: 115 }); gsap.set([labs[0], subs[0]], { yPercent: 120 }); gsap.set([labs[1], subs[1]], { yPercent: 120 });
+    demo.reset(el);
+    tl.to(ph, { y: 0, rotationX: 6, rotationY: -9, duration: 1.7, ease: E.out }, 0)
+      .call(() => demo.playCut(), null, .55)
+      .to(mkIn, { yPercent: 0, duration: .6, ease: E.out }, .5)
+      .to(labs[0], { yPercent: 0, duration: .7, ease: E.out }, .62)
+      .to(subs[0], { yPercent: 0, duration: .6, ease: E.out }, .8);
+    return tl;
+  },
+  // 14. Contact. The heading and email rise and the email underline draws; the QR card tips up and its code is scanned in
+  // top to bottom by a cobalt line; the four logo tiles drop in one after another and settle from a small tilt.
+  (el) => {
+    const tl = gsap.timeline(), q = $('.s14-q .in', el), mail = $('.s14-mail .in', el), ul = $('.s14-ul', el), fol = $('.s14-follow .in', el),
+      tiles = $$('.s14-tile', el), labs = $$('.s14-lab', el), card = $('.s14-qr', el), code = $('.s14-code', el), scan = $('.s14-scanline', el),
+      site = $$('.s14-site .in, .s14-scan .in', el);
+    gsap.set([q, mail, fol, ...site], { yPercent: 115 }); gsap.set(ul, { scaleX: 0 });
+    gsap.set(tiles, { y: 60, scale: .6, opacity: 0, rotation: i => [-14, 10, -8, 12][i] }); gsap.set(labs, { opacity: 0, y: 10 });
+    gsap.set(card, { y: 80, opacity: 0, rotationX: 24, transformPerspective: 1800, transformOrigin: '50% 100%' });
+    gsap.set(code, { clipPath: 'inset(0% 0% 100% 0%)' }); gsap.set(scan, { y: 0, opacity: 0 });
+    tl.to(q, { yPercent: 0, duration: .8, ease: E.out }, 0)
+      .to(mail, { yPercent: 0, duration: .7, ease: E.out }, .25)
+      .to(ul, { scaleX: 1, duration: .6, ease: E.io }, .7)
+      .to(card, { y: 0, opacity: 1, rotationX: 0, duration: .9, ease: E.out }, .2)
+      .to(code, { clipPath: 'inset(0% 0% 0% 0%)', duration: .9, ease: 'power2.inOut' }, .65)
+      .to(scan, { opacity: 1, duration: .1 }, .65).to(scan, { y: 440, duration: .9, ease: 'power2.inOut' }, .65).to(scan, { opacity: 0, duration: .2 }, 1.5)
+      .to(fol, { yPercent: 0, duration: .6, ease: E.out }, .9)
+      .to(tiles, { y: 0, scale: 1, opacity: 1, rotation: 0, duration: .75, ease: E.pop, stagger: .12 }, 1.05)
+      .to(labs, { opacity: 1, y: 0, duration: .4, ease: E.out, stagger: .12 }, 1.35)
+      .to(site, { yPercent: 0, duration: .6, ease: E.out, stagger: .1 }, 1.2);
+    return tl;
+  }
+];
+
+/* ==========================================================================================
+   TRANSITIONS: one designed move per forward step (i to i+1). None repeats. Each one also places
+   the next slide's build and hides the outgoing slide once it no longer covers anything.
+   ========================================================================================== */
+const TRANS = [
+  // 1 to 2: lockup folds back: tagline drops, wordmark slides behind the mark, the mark closes to the dot, the dot travels to "Google."
+  (F, T, tl) => {
+    const e = F.el, P = s2Points(T.el);
+    tl.to($('.s1-tag .in', e), { yPercent: 115, duration: .35, ease: 'power2.in' }, 0)
+      .to($('.s1-wordin', e), { xPercent: -101, duration: .45, ease: E.in }, .05)
+      .to($('.s1-lock', e), { x: 343, duration: .55, ease: E.io }, .3)
+      .to($('.s1-mark', e), { clipPath: 'circle(5% at 50% 50%)', duration: .4, ease: E.in }, .5)
+      .set(dot, { x: 960, y: 420, scale: 1, opacity: 1 }, .88)
+      .set(F.el, { autoAlpha: 0 }, .9)
+      .to(dot, { x: 160, y: 452, duration: .6, ease: E.io }, .92)   // the dot travels to the left end of the intro's rule
+      .add(BUILD[1](T.el, { dot: true }), 1.45);
+  },
+  // Intro to Google (added Dec 3): the columns lift out, the rule pulls back into its left end and becomes the dot
+  // again, and the dot travels to "Google." The reverse of the way in, so the dot carries one thread through all three.
+  (F, T, tl) => {
+    const e = F.el, P = s2Points(T.el);
+    gsap.set(dot, { x: 160, y: 452, scale: 1, opacity: 0 });
+    tl.to([$('.s2i-head .in', e), ...$$('.s2i-k .in, .s2i-t .in', e)], { yPercent: -115, duration: .45, ease: 'power2.in', stagger: .03 }, 0)
+      .to($('.s2i-rule', e), { scaleX: 0, duration: .55, ease: E.in }, .15)
+      .set(dot, { opacity: 1 }, .66)
+      .set(F.el, { autoAlpha: 0 }, .72)
+      .to(dot, { x: P[0].x, y: P[0].y, duration: .55, ease: E.io }, .74)
+      .add(BUILD[2](T.el, { dot: true }), .94);
+  },
+  // 2 to 3: the dot swells, then an off-white disc grows out of it until it becomes the next ground.
+  (F, T, tl) => {
+    const x = +gsap.getProperty(dot, 'x'), y = +gsap.getProperty(dot, 'y'), d = fx('<div class="disc"></div>');
+    gsap.set(d, { x: x - 1200, y: y - 1200, scale: .012, transformOrigin: '50% 50%' });
+    tl.to(dot, { scale: 1.9, duration: .3, ease: 'power2.out' }, 0)
+      .to(d, { scale: 1, duration: .85, ease: 'power3.in' }, .18)
+      .to(dot, { opacity: 0, duration: .12 }, .45)
+      .to($('.s2-pay', F.el), { x: -30, duration: 1, ease: 'power2.in' }, 0)
+      .set(F.el, { autoAlpha: 0 }, 1.04)
+      .call(() => d.remove(), null, 1.05)
+      .add(BUILD[3](T.el), 1.0);
+  },
+  // 3 to 4: a cobalt panel wipes up from the bottom edge and carries its content up; the white slide is pushed up at a slower speed.
+  (F, T, tl) => {
+    const tc = $('.cam', T.el);
+    gsap.set(T.el, { zIndex: 3, clipPath: 'inset(100% 0% 0% 0%)' }); gsap.set(tc, { y: 260 });
+    tl.to(T.el, { clipPath: 'inset(0% 0% 0% 0%)', duration: .85, ease: E.io }, 0)
+      .to(tc, { y: 0, duration: .85, ease: E.io }, 0)
+      .to($('.cam', F.el), { y: -240, duration: .85, ease: E.io }, 0)
+      .set(F.el, { autoAlpha: 0 }, .86)
+      .add(BUILD[4](T.el), .4);
+  },
+  // 4 to 5: zoom-through. The camera flies into the slash of the percent sign. Scale stops at 26 (higher scales show the
+  // rasterised edge stair-stepping); an off-white plate fades up over the last third, so the slash's own colour becomes the
+  // next slide's ground: a match cut, not a dissolve.
+  (F, T, tl) => {
+    const cam = $('.cam', F.el), box = $('.s4-pctbox', F.el), p = posIn(box, cam);
+    const ox = p.x + 120 * (p.w / 240), oy = p.y + 158.5 * (p.h / 317);
+    const plate = fx('<div style="position:absolute;inset:0;background:#F5F5F7;opacity:0"></div>');
+    gsap.set(cam, { rotationX: 0, transformOrigin: `${ox}px ${oy}px` });   // flat layer, so the zoom stays 2D
+    tl.to(cam, { scale: 26, duration: .8, ease: 'power3.in' }, 0)
+      .to(plate, { opacity: 1, duration: .3, ease: 'power2.in' }, .5)
+      .set(F.el, { autoAlpha: 0 }, .81)
+      .call(() => plate.remove(), null, .82)
+      .add(BUILD[5](T.el), .8);
+  },
+  // 5 to 6: the card plane tips back into depth while the white ground splits like a shutter and opens onto black.
+  (F, T, tl) => {
+    const h = $$('.s5-half', F.el), cam = $('.cam', F.el);
+    gsap.set(cam, { transformPerspective: 1800, transformOrigin: '50% 100%' });
+    tl.to(cam, { rotationX: 58, y: -60, scale: .86, opacity: 0, duration: .7, ease: E.in }, 0)
+      .to(h[0], { yPercent: -101, duration: .8, ease: E.io }, .25)
+      .to(h[1], { yPercent: 101, duration: .8, ease: E.io }, .25)
+      .set(F.el, { autoAlpha: 0 }, 1.06)
+      .add(BUILD[6](T.el), .62);
+  },
+  // 6 to 7: camera tracks right: the black slide slides off and the white desk slide comes in, its content lagging for depth.
+  (F, T, tl) => {
+    gsap.set(T.el, { x: 1920 }); gsap.set($('.cam', T.el), { x: 260 });
+    tl.to(F.el, { x: -1920, duration: .9, ease: E.io }, 0)
+      .to(T.el, { x: 0, duration: .9, ease: E.io }, 0)
+      .to($('.cam', T.el), { x: 0, duration: 1.1, ease: E.io }, 0)
+      .set(F.el, { autoAlpha: 0 }, .91)
+      .add(BUILD[7](T.el), .5);
+  },
+  // 7 to 8: pull-back. The whole white slide shrinks into a rounded square, turns cobalt and lands as one of four homes.
+  (F, T, tl) => {
+    const t3 = $('.s8-t3', T.el), p = posIn(t3), k = p.w / 1080, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+    gsap.set(F.el, { transformOrigin: '50% 50%', clipPath: 'inset(0px 0px 0px 0px round 0px)' });
+    tl.to(F.el, { clipPath: `inset(0px 420px 0px 420px round ${28 / k}px)`, scale: k, x: cx - 960, y: cy - 540, duration: 1.05, ease: E.io }, 0)
+      .to($('.s7-tint', F.el), { opacity: 1, duration: .32, ease: 'power1.inOut' }, .74)
+      .set(F.el, { autoAlpha: 0 }, 1.07)
+      .add(BUILD[8](T.el, { fromTile: true }), .95);
+  },
+  // 8 to 9: a slanted off-white edge sweeps across left to right and becomes the new ground; the black slide drifts left under it.
+  (F, T, tl) => {
+    gsap.set(T.el, { zIndex: 3, clipPath: 'polygon(-30% 0%, -30% 0%, -45% 100%, -45% 100%)' });
+    tl.to(T.el, { clipPath: 'polygon(-30% 0%, 135% 0%, 120% 100%, -45% 100%)', duration: .85, ease: E.io }, 0)
+      .to($('.cam', F.el), { x: -160, duration: .85, ease: E.io }, 0)
+      .set(F.el, { autoAlpha: 0 }, .86)
+      .set(T.el, { clipPath: 'none' }, .86)
+      .add(BUILD[9](T.el), .42);
+  },
+  // 9 to 10: the cobalt "per booked job" pill morphs into the whole frame: width leads, height follows, corners square off last.
+  (F, T, tl) => {
+    const pill = $('.s9-pill', F.el), p = posIn(pill), o = { l: p.x, t: p.y, r: 1920 - p.x - p.w, b: 1080 - p.y - p.h, rad: p.h / 2 };
+    const apply = () => { T.el.style.clipPath = `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round ${o.rad}px)`; };
+    apply(); gsap.set(T.el, { zIndex: 3 });
+    // Hide slide 10's content until the window is wide, so its grid never peeks through the small pill early.
+    gsap.set($('.cam', T.el), { autoAlpha: 0 });
+    tl.to($('.cam', T.el), { autoAlpha: 1, duration: .3, ease: 'power1.out' }, .45)
+      .to($('.s9-pill span', F.el), { opacity: 0, duration: .15 }, 0)
+      .to(o, { l: 0, r: 0, duration: .75, ease: E.io, onUpdate: apply }, .1)
+      .to(o, { t: 0, b: 0, duration: .75, ease: E.io, onUpdate: apply }, .17)
+      .to(o, { rad: 0, duration: .7, ease: 'power2.inOut', onUpdate: apply }, .22)
+      .to($('.cam', F.el), { scale: 1.05, duration: .95, ease: 'power2.in' }, 0)
+      .call(() => { T.el.style.clipPath = ''; }, null, .96)
+      .set(F.el, { autoAlpha: 0 }, .96)
+      .add(BUILD[10](T.el), .55);
+  },
+  // 10 to 11 (the peak): the 116 caught emergencies condense into one white dot at the centre; the four misses stay where
+  // they are. The dot turns cobalt as slide 11 opens out of it as a black iris, and that same dot later becomes the close's full stop.
+  (F, T, tl) => {
+    const CX = 960, CY = 455, cells = $$('.s10-grid i.on', F.el);
+    // Each lit square flies to the centre. x/y are in stage pixels because slide 10's camera is back at scale 1 by now.
+    cells.forEach(c => { const p = posIn(c); c._dx = CX - (p.x + p.w / 2); c._dy = CY - (p.y + p.h / 2); });
+    gsap.set(T.el, { zIndex: 3, clipPath: `circle(0px at ${CX}px ${CY}px)` });
+    tl.to([$('.s10-l', F.el), $('.s10-gcap', F.el), $('.src', F.el)], { opacity: 0, y: -20, duration: .45, ease: 'power2.in' }, 0)
+      .to(cells, { x: (i, c) => c._dx, y: (i, c) => c._dy, scale: .25, duration: .65, ease: 'power3.in', stagger: { each: .004, from: 'edges' } }, 0)
+      .set(dot, { x: CX, y: CY, scale: 1, opacity: 1, backgroundColor: '#F5F5F7' }, .6)
+      .set(cells, { opacity: 0 }, .9)
+      .to(T.el, { clipPath: `circle(2100px at ${CX}px ${CY}px)`, duration: .8, ease: 'expo.inOut' }, .7)
+      // Turn cobalt only once the black iris is wider than the dot, so it never vanishes into the cobalt ground.
+      .to(dot, { backgroundColor: '#0A5BD3', duration: .2, ease: 'power1.inOut' }, .92)
+      .set(dot, { clearProps: 'backgroundColor' }, 1.5)
+      .set(F.el, { autoAlpha: 0 }, 1.5)
+      .set(T.el, { clipPath: 'none' }, 1.5)
+      .add(BUILD[11](T.el, { dot: true }), .95);
+  },
+  // 11 to 12: the lockup recedes into depth and the phone rises over it, so the words pass behind the device.
+  (F, T, tl) => {
+    gsap.set(T.el, { zIndex: 3, backgroundColor: 'transparent' });
+    // The lockup is gone before the slide 12 labels rise in the same place, so the two never overlap.
+    // The dot is still up if slide 11's second beat was skipped (the = or End key): fade it with the lockup.
+    tl.to(dot, { opacity: 0, duration: .3, ease: 'power2.in' }, 0)
+      .to($('.cam', F.el), { scale: .84, y: -40, duration: 1.1, ease: E.io }, 0)
+      .to($('.cam', F.el), { opacity: 0, duration: .6, ease: 'power2.in' }, .15)
+      .add(BUILD[12](T.el), .1)
+      .set(F.el, { autoAlpha: 0 }, 1.25)
+      .set(T.el, { clearProps: 'backgroundColor' }, 1.25);
+  },
+  // 13 to 14 (added Dec 3): the phone screen opens out into the contact slide. The off-white frame grows from the
+  // screen's own rounded rectangle to the full frame while the demo slide pushes in and dims behind it.
+  (F, T, tl) => {
+    const p = posIn($('.s12-screen', F.el)), o = { t: p.y, r: 1920 - p.x - p.w, b: 1080 - p.y - p.h, l: p.x, rad: 63 };
+    const apply = () => { T.el.style.clipPath = `inset(${o.t}px ${o.r}px ${o.b}px ${o.l}px round ${o.rad}px)`; };
+    apply(); gsap.set(T.el, { zIndex: 3 });
+    gsap.set($('.cam', T.el), { scale: .9, transformOrigin: `${p.x + p.w / 2}px ${p.y + p.h / 2}px` });
+    demo.stop();
+    tl.to(o, { t: 0, r: 0, b: 0, l: 0, rad: 0, duration: .95, ease: E.io, onUpdate: apply }, 0)
+      .to($('.cam', T.el), { scale: 1, duration: 1.1, ease: E.out }, 0)
+      .to($('.cam', F.el), { scale: 1.06, opacity: .4, duration: .95, ease: 'power2.in' }, 0)
+      .call(() => { T.el.style.clipPath = ''; }, null, .96)
+      .set(F.el, { autoAlpha: 0 }, .96)
+      .add(BUILD[13](T.el), .45);
+  }
+];
+
+/* Ambient camera after each build (slow, sine, so a held slide is never dead). null = locked camera on purpose. */
+const AMB = [
+  null,
+  el => gsap.to($('.cam', el), { scale: 1.025, duration: 14, ease: 'power1.inOut' }),                               // slow push-in while the intro is read
+  null,
+  el => gsap.to($('.cam', el), { x: -22, duration: 14, ease: E.amb, yoyo: true, repeat: -1 }),                       // lateral track
+  el => gsap.to($('.cam', el), { rotationX: -1.6, duration: 10, ease: E.amb, yoyo: true, repeat: -1 }),             // tilt
+  el => gsap.to($('.s5-plane', el), { rotationY: -6, duration: 12, ease: E.amb, yoyo: true, repeat: -1 }),           // orbit
+  el => gsap.to($('.cam', el), { y: -22, duration: 14, ease: E.amb, yoyo: true, repeat: -1 }),                       // pedestal
+  el => gsap.to($('.s7-plane', el), { rotationX: 17, scale: 1.035, duration: 12, ease: E.amb, yoyo: true, repeat: -1 }), // tilt down and creep
+  null,
+  null,
+  null,
+  el => gsap.to($('.cam', el), { scale: 1.045, duration: 12, ease: 'power1.inOut' }),                                // payoff push-in
+  el => gsap.to($('.s12-phone', el), { rotationY: 4, rotationX: 3, duration: 16, ease: E.amb, yoyo: true, repeat: -1 }), // oblique drift
+  el => gsap.to($$('.s14-tile', el), { y: -10, duration: 2.4, ease: E.amb, stagger: { each: .35, yoyo: true, repeat: -1 } }) // logo tiles float, out of step
+];
+const USES_DOT = new Set([0, 2, 11]);
+
+/* ==========================================================================================
+   Demo slide controls (slide 12): muted cut, M sound, V full video, L live card.
+   ========================================================================================== */
+const demo = {
+  el: null, mode: 'cut', side: 0,
+  get cut() { return $('video.cut', SL[12].el); }, get full() { return $('video.full', SL[12].el); },
+  reset(el) {
+    this.el = el; this.mode = 'cut'; this.side = 0;
+    [this.cut, this.full].forEach(v => { v.pause(); try { v.currentTime = 0; } catch (e) {} });
+    gsap.set([$('.s12-full', el), $('.s12-live', el)], { autoAlpha: 0, clipPath: 'none' });
+  },
+  playCut() { const v = this.cut; v.play().catch(() => {}); },
+  stop() { [this.cut, this.full].forEach(v => v.pause()); },
+  active() { return this.mode === 'full' ? this.full : this.cut; },
+  // Label follows the footage: homeowner part first, pro part after DECK[12].switchAt seconds.
+  watch() {
+    this.cut.addEventListener('timeupdate', () => {
+      const s = this.cut.currentTime >= DECK[12].switchAt ? 1 : 0; if (s === this.side || cur !== 12) return; this.side = s;
+      const el = SL[12].el, labs = $$('.s12-labs span', el), subs = $$('.s12-subs span', el);
+      gsap.timeline().to([labs[1 - s], subs[1 - s]], { yPercent: -120, duration: .4, ease: 'power2.in' }, 0)
+        .fromTo([labs[s], subs[s]], { yPercent: 120 }, { yPercent: 0, duration: .6, ease: E.out, stagger: .08 }, .25);
+    });
+  },
+  toggleSound() { const v = this.active(); v.muted = !v.muted; if (!v.muted && v.paused) v.play().catch(() => {}); toast(v.muted ? 'Demo sound off' : 'Demo sound on'); },
+  // V: the phone screen opens out into the full 16:9 recording (clip grows from the screen's own rectangle), and back.
+  toggleFull() {
+    const el = SL[12].el, wrap = $('.s12-full', el), scr = $('.s12-screen', el), p = posIn(scr);
+    const from = `inset(${p.y}px ${1920 - p.x - p.w}px ${1080 - p.y - p.h}px ${p.x}px round 63px)`;
+    if (this.mode !== 'full') {
+      this.mode = 'full'; this.cut.pause(); this.full.muted = this.cut.muted; this.full.play().catch(() => {});
+      gsap.fromTo(wrap, { autoAlpha: 1, clipPath: from }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', duration: .7, ease: E.io });
+    } else {
+      this.mode = 'cut'; this.full.pause(); this.cut.play().catch(() => {});
+      gsap.to(wrap, { clipPath: from, duration: .6, ease: E.io, onComplete: () => gsap.set(wrap, { autoAlpha: 0 }) });
+    }
+  },
+  // L: a clean "Live demo" card so the projector can switch to the phone. Videos pause underneath.
+  toggleLive() {
+    const card = $('.s12-live', SL[12].el), on = +gsap.getProperty(card, 'opacity') < .5;
+    if (on) { this.stop(); gsap.fromTo(card, { autoAlpha: 1, scale: 1.04 }, { scale: 1, duration: .5, ease: E.out }); gsap.fromTo($$('.in', card), { yPercent: 115 }, { yPercent: 0, duration: .6, ease: E.out, stagger: .1 }); }
+    else { gsap.to(card, { autoAlpha: 0, duration: .3, ease: 'power2.out' }); this.active().play().catch(() => {}); }
+  }
+};
+
+/* ==========================================================================================
+   Navigation
+   ========================================================================================== */
+// step: a slide's held second beat (only slide 11 uses one). The next forward click plays it instead of changing slide.
+let cur = -1, busy = null, amb = null, started = 0, step = null;
+function cleanup(S) {
+  if (S.i === 12) demo.stop();
+  gsap.killTweensOf($$('*', S.el));
+  // Clear the inline styles GSAP set (outside SVG internals, which each build sets explicitly).
+  // A named list, not "all", so layout styles written in the markup (left positions) survive.
+  gsap.set([S.el, ...$$('*', S.el).filter(n => !n.closest('svg') || n.tagName.toLowerCase() === 'svg')],
+    { clearProps: 'transform,opacity,visibility,clipPath,zIndex,backgroundColor,color,borderColor' });
+}
+function go(n) {
+  if (n < 0 || n >= SL.length) return;
+  if (busy) busy.progress(1);            // finish a running transition at once (fast clicking stays clean)
+  if (n === cur) return;
+  const F = cur >= 0 ? SL[cur] : null, T = SL[n], prev = cur;
+  if (amb) { amb.kill(); amb = null; }
+  step = null;                           // a held beat never carries over to another slide (the new build may set one)
+  T.el.classList.add('on'); gsap.set(T.el, { zIndex: 1, autoAlpha: 1 }); if (F) gsap.set(F.el, { zIndex: 2 });
+  const tl = gsap.timeline({ onComplete: () => {
+    if (F) { F.el.classList.remove('on'); cleanup(F); }
+    gsap.set(T.el, { zIndex: 1 }); busy = null; amb = AMB[n] && !step ? AMB[n](T.el) : null;   // ambient waits for a held beat
+  } });
+  busy = tl; cur = n;
+  if (F && n === prev + 1) TRANS[prev](F, T, tl);
+  else {
+    // Jump or step back: a short depth fade of the old slide while the new one builds. Not a cut.
+    if (F) tl.to(F.el, { autoAlpha: 0, scale: .97, duration: .4, ease: 'power2.in' }, 0);
+    if (!USES_DOT.has(n) || n === 11) tl.to(dot, { opacity: 0, duration: .25 }, 0);
+    tl.add(BUILD[n](T.el), F ? .28 : 0);
+  }
+}
+function next() {
+  if (!started) started = performance.now();
+  if (step) {
+    // Play the held beat: finish the entry at once, then run beat two and start the ambient camera after it.
+    if (busy) busy.progress(1);
+    const s = step, n = cur; step = null;
+    if (amb) { amb.kill(); amb = null; }
+    busy = s().eventCallback('onComplete', () => { busy = null; amb = AMB[n] ? AMB[n](SL[n].el) : null; });
+    return;
+  }
+  go(cur + 1);
+}
+const prev = () => go(cur - 1);
+
+/* Fullscreen (F), black screen (B), toast. */
+let toastT; function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1600); }
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ([' ', 'ArrowRight', 'ArrowDown', 'PageDown', 'Enter'].includes(k)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === 'f' || k === 'F') toggleFs();
+  else if (k === 'b' || k === 'B' || k === '.') document.getElementById('black').classList.toggle('on');
+  else if (/^[0-9]$/.test(k)) { if (!started) started = performance.now(); go(k === '0' ? 9 : +k - 1); }
+  else if (k === '-') go(10);
+  else if (k === '=') go(11);
+  else if (k === 'Home') go(0);
+  else if (k === 'End') go(13);
+  else if (cur === 12 && (k === 'm' || k === 'M')) demo.toggleSound();
+  else if (cur === 12 && (k === 'v' || k === 'V')) demo.toggleFull();
+  else if (cur === 12 && (k === 'l' || k === 'L')) demo.toggleLive();
+});
+addEventListener('click', e => { if (e.button === 0) next(); });
+addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
+
+// Scale the 1920x1080 stage to fit any screen (letterboxed), and hide the cursor when idle.
+function fit() { stage.style.setProperty('--s', Math.min(innerWidth / 1920, innerHeight / 1080)); }
+addEventListener('resize', fit); fit();
+let idleT; addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2000); });
+
+// Start once the local font is ready (layout measurements depend on it). #n opens slide n; ?end shows its finished build (for checks).
+document.fonts.load('700 100px "Hanken Grotesk"').then(() => document.fonts.ready).then(() => {
+  demo.watch();
+  const n = Math.min(Math.max(parseInt(location.hash.slice(1), 10) || 1, 1), SL.length) - 1;
+  go(n);
+  if (/end/.test(location.search) && busy) busy.progress(1);
+});
+
+/* Disclosure: built by Claude (Anthropic, Opus 5.5) from the team's script , the Handled design
+   system (venture/DESIGN.md), the locked logo, and Adnan's motion rules. Claude wrote the code, the layout and the
+   motion; the words and numbers are the team's script; Adnan directs and approves. GSAP 3.15 (vendor/, its own licence). */
+</script>
+</body>
+</html>

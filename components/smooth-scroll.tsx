@@ -20,6 +20,9 @@ type LenisInstance = InstanceType<LenisModule["default"]>;
  */
 export default function SmoothScroll() {
   useEffect(() => {
+    // Every reload starts at the top (Adnan 2026-12-20); deep links with a hash still land on their section.
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    if (!location.hash) window.scrollTo(0, 0);
     let cancelled = false;
     let gsap: GsapModule["default"] | undefined;
     let media: ReturnType<GsapModule["default"]["matchMedia"]> | undefined;

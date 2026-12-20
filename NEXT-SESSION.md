@@ -1,5 +1,12 @@
 # Portfolio rebuild handoff
 
+## 2026-12-20 night: Level 5 overnight run (current)
+Specs: docs/ROOM.md (s1 to s11), docs/REDESIGN-1220.md, docs/BACKLOG-NIGHT-1220.md (Adnan's 16 overnight items). Mission and job ids: ~/.claude/conductor/MISSION.md. Vault: wiki/concepts/Portfolio Level 5.md and wiki/projects/portfolio/. Preview: next dev on :3300 (Claude's). Landed today: room hero with baked penthouse shell, E92 v3 (donor-built, 96 percent silhouette), PC, TotalTex props v3, preloader, Meridian OS overlay, notebook overlay, Work carousel (Puzzled pattern, autoplaying captures, S26 frames), Services viewer, card fan, Ash Form site pass, zipper re-render, reload-to-top. Not yet committed: Codex q810 commits, pushes level4 and merges main after gates.
+
+## 2026-12-20 Room hero (in flight, nothing committed)
+
+Current. Spec of record: docs/ROOM.md (sections 1 to 10). Mission: ~/.claude/conductor/MISSION.md. The home hero becomes a real-time 3D room (Calgary blue hour, Ash Form palette, copper thread signature) with clickable work objects, a Meridian OS inside the monitor, a TotalTex notebook flipbook and a thread-stitch preloader. Reference clip and teardowns: raw-assets/room-ref/. In flight: Sonnet greybox scene (components/room, hero.tsx), Gemini props / Room OS / preloader, Codex E92 GLB (q801) then room shell GLB (q803), Haiku notebook privacy audit. Waiting on Adnan: RGB PC case references.
+
 ## 2026-11-07 Wave 3 final release
 
 This is current; all sections below are historical. Application implementation through a3798bb is pushed to level4 and main, with Vercel production READY and 20 hosted Chrome checks passing at https://addyrallxx-site.vercel.app.

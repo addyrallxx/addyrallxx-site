@@ -42,8 +42,8 @@ function ClockFigure({ day }: { day: boolean }) {
   const mask = useId();
   return <svg className="clock-figure" data-day={day} viewBox="0 0 16 16" aria-hidden="true">
     <defs><mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><circle cx="7" cy="9" r="6" fill="white" /><circle cx="10" cy="6" r="5.5" fill="black" /></mask></defs>
-    <g className="clock-sun" fill="var(--accent)" stroke="var(--accent)"><circle cx="8" cy="8" r="5" stroke="none" /><g className="clock-rays" strokeWidth="1.5" strokeLinecap="round">{Array.from({ length: 8 }, (_, i) => <line key={i} x1="8" y1=".75" x2="8" y2="1.75" transform={`rotate(${i * 45} 8 8)`} />)}</g></g>
-    <g className="clock-moon" fill="var(--ink)"><circle cx="7" cy="9" r="6" mask={`url(#${mask})`} /><path className="clock-star" d="M13 1L13.6 2.4L15 3L13.6 3.6L13 5L12.4 3.6L11 3L12.4 2.4Z" /></g>
+    <g className="clock-sun" fill="#DF855D" stroke="#DF855D"><circle cx="8" cy="8" r="5" stroke="none" /><g className="clock-rays" strokeWidth="1.5" strokeLinecap="round">{Array.from({ length: 8 }, (_, i) => <line key={i} x1="8" y1=".75" x2="8" y2="1.75" transform={`rotate(${i * 45} 8 8)`} />)}</g></g>
+    <g className="clock-moon" fill="currentColor"><circle cx="7" cy="9" r="6" mask={`url(#${mask})`} /><path className="clock-star" d="M13 1L13.6 2.4L15 3L13.6 3.6L13 5L12.4 3.6L11 3L12.4 2.4Z" /></g>
   </svg>;
 }
 

@@ -1,0 +1,424 @@
+<!doctype html>
+<!-- Clean public flipbook reader for the portfolio iframe at /notebook/index.html. -->
+<!-- Uses StPageFlip (vendor/page-flip.browser.js) and static WebP pages in pages/ and thumbs/. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#242329">
+<title>TotalTex | Gift book 2027</title>
+<link rel="icon" href="mark-cream.svg" type="image/svg+xml">
+<link rel="preload" href="pages/front.webp" as="image" fetchpriority="high">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#242329;--board:#1D1C22;--ink:#14100B;--cream:#F3EBDD;--cream-2:#D2C7B7;--mute:#A89C8B;--bronze:#C8955A;--line:rgba(243,235,221,.15);--ease:cubic-bezier(.22,1,.36,1);--move:cubic-bezier(.45,.05,.25,1);--ui:200ms;font-family:Inter,system-ui,Arial,sans-serif;color:var(--cream);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);overflow-x:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default}
+::selection{background:#8B5A2B;color:var(--cream)}
+#viewer :focus{outline:none}
+#viewer[data-input=key] :focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
+
+/* Stage: flat #242329 surface to match the portfolio iframe container */
+.viewer{position:relative;height:100svh;min-height:480px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:18px 28px max(16px,env(safe-area-inset-bottom));overflow:hidden;isolation:isolate;background:var(--bg)}
+.viewer>header,.viewer>main,.viewer>footer{position:relative;z-index:1}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;z-index:30}
+.identity{display:flex;align-items:center;gap:12px;min-width:0}.identity img{width:28px;height:32px;flex:none}
+.eyebrow{margin:0;font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+h1.title{margin:2px 0 0;font:400 28px/1.08 'Instrument Serif',Georgia,serif;letter-spacing:-.005em;color:var(--cream)}
+.label{font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+
+/* Buttons */
+.tool{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 14px;color:var(--cream-2);border:1px solid var(--line);border-radius:6px;font-size:15px;transition:transform 160ms var(--ease),color var(--ui) var(--ease),border-color var(--ui) var(--ease),background-color var(--ui) var(--ease),opacity var(--ui) var(--ease)}
+.tool:active:not(:disabled){transform:scale(.97)}
+.tool:disabled{opacity:.3}
+.tool[aria-expanded=true]{color:var(--bronze);border-color:rgba(200,149,90,.7)}
+@media (hover:hover) and (pointer:fine){.tool:hover:not(:disabled){color:var(--cream);border-color:rgba(243,235,221,.42);background:rgba(243,235,221,.04)}.tool[aria-expanded=true]:hover:not(:disabled){color:var(--bronze);border-color:var(--bronze)}}
+.tool svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tool.icon{padding:0}
+
+/* Book */
+main{display:flex;flex-direction:column;min-height:0}
+.stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;padding:10px 16px 14px}
+.book-frame{position:relative;isolation:isolate;flex:none;transform:translateX(var(--shift,0px));transition:transform var(--dur,0ms) var(--move)}
+.book{position:relative;width:100%;height:100%}.book.stf__parent{touch-action:none}
+.page{position:relative;background:transparent;overflow:visible;border-radius:1px}
+.paper{position:absolute;top:0;bottom:0;overflow:hidden;background:#FAF7F2}
+.page.r .paper{left:calc(var(--gap)/2);right:0}.page.l .paper{left:0;right:calc(var(--gap)/2)}
+.page img{width:100%;height:100%;object-fit:fill;display:block;user-select:none;-webkit-user-drag:none}
+.page.hard .paper{background:var(--ink);border-radius:2px}
+.sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,rgba(255,248,236,.045),transparent 42%,rgba(8,5,2,.035))}
+.page.r .paper{box-shadow:-2px 0 3px -2px #080502}.page.l .paper{box-shadow:2px 0 3px -2px #080502}
+.book-frame.crossing .page .sheen{opacity:0}
+.holes{position:absolute;top:0;height:100%;width:calc(var(--mm)*8);pointer-events:none}
+.page.r .holes{left:0}.page.l .holes{right:0;transform:scaleX(-1)}
+.wire{position:absolute;top:0;left:50%;height:100%;width:calc(var(--mm)*30);transform:translateX(-50%);z-index:100;pointer-events:none;overflow:visible}
+.portrait .wire{left:0}
+.portrait .page.l .paper{left:calc(var(--gap)/2);right:0;box-shadow:-2px 0 3px -2px #080502}
+.portrait .page.l .holes{left:0;right:auto;transform:none}
+
+/* Page block on the fore-edge */
+.fore{position:absolute;top:0;height:100%;z-index:-1;display:flex;transition:transform var(--dur,0ms) var(--move),opacity var(--ui) var(--ease)}
+.fore.left{left:0;width:calc(var(--tmax) + var(--lip));transform:translateX(calc(-1 * (var(--tl,0px) + var(--lip))))}
+.fore.right{right:0;width:calc(var(--tmax) + var(--lip));transform:translateX(calc(var(--tr,0px) + var(--lip)))}
+.fore.is-off{opacity:0}
+.stack{flex:none;width:var(--tmax);margin-block:var(--o);
+  background:linear-gradient(180deg,rgba(8,5,2,.16),rgba(8,5,2,0) 7%,rgba(8,5,2,0) 93%,rgba(8,5,2,.16)),repeating-linear-gradient(90deg,#EFE6D6 0 1px,#CDBFA8 1px 2px)}
+.fore.left .stack{box-shadow:inset 6px 0 6px -4px rgba(8,5,2,.35)}.fore.right .stack{box-shadow:inset -6px 0 6px -4px rgba(8,5,2,.35)}
+.lip{flex:none;width:var(--lip);background:linear-gradient(90deg,#2A2118,#150F0A);box-shadow:inset 0 1px 0 rgba(255,228,190,.16),inset 0 -1px 0 rgba(8,5,2,.6)}
+.fore.left .lip{border-radius:3px 0 0 3px;background:linear-gradient(270deg,#2A2118,#150F0A)}.fore.right .lip{border-radius:0 3px 3px 0}
+
+/* Contact shadow beneath the closed or open book */
+.fp{position:absolute;top:0;height:100%;z-index:-3;background:#0A0705;border-radius:3px;opacity:0;transition:opacity 280ms var(--ease);box-shadow:0 2px 4px rgba(8,5,2,.65),0 24px 42px -12px rgba(8,5,2,.68)}
+.fp.full{left:0;right:0;opacity:1}.fp.rhalf{left:50%;right:0}.fp.lhalf{left:0;right:50%}
+.book-frame.closed-front .fp.full,.book-frame.closed-back .fp.full{opacity:0}
+.book-frame.closed-front .fp.rhalf,.book-frame.closed-back .fp.lhalf{opacity:1}
+
+.hint-bar{position:relative;flex:none;min-height:24px;text-align:center}
+.hint{margin:0;font-size:14px;color:var(--mute);pointer-events:none;transition:opacity 260ms var(--ease)}
+.hint.hidden{opacity:0}
+.status{position:absolute;top:0;left:0;right:0;text-align:center;font-size:14px;color:var(--cream)}.status:empty{display:none}
+
+/* Footer */
+footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;z-index:30}
+.tools-left{display:flex;gap:10px;justify-self:start}.tools-right{justify-self:end}
+.navigation{display:flex;align-items:center;gap:10px;justify-self:center}
+.counter{min-width:84px;text-align:center;font:500 15px/1 'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:.02em;color:var(--cream-2)}
+
+/* Page index tray */
+.pop{position:absolute;z-index:200;background:var(--board);border:1px solid rgba(243,235,221,.13);border-radius:12px;padding:16px;box-shadow:inset 0 1px 0 rgba(255,235,205,.05),0 2px 4px rgba(8,5,2,.5),0 22px 48px rgba(8,5,2,.6);opacity:1;transform:none;transition:opacity 180ms var(--ease),transform 220ms var(--ease)}
+.pop[hidden]{display:none}
+@starting-style{.pop{opacity:0;transform:translateY(6px) scale(.98)}}
+.pop-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px}
+.pop-pages{max-height:calc(100svh - 150px);overflow-y:auto;overscroll-behavior:contain;left:0;right:0;margin-inline:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 56px);width:min(940px,calc(100vw - 32px));transform-origin:bottom center}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.thumbnail{display:flex;gap:12px;align-items:center;text-align:left;padding:10px;border:1px solid transparent;border-radius:8px;min-height:44px;background:rgba(243,235,221,.03);transition:transform 160ms var(--ease),border-color var(--ui) var(--ease),background-color var(--ui) var(--ease)}
+.thumbnail:active{transform:scale(.97)}
+.thumbnail img{flex:none;width:44px;aspect-ratio:148/210;object-fit:fill;border-radius:2px;box-shadow:0 0 0 1px rgba(243,235,221,.18)}
+.thumbnail[aria-current=true]{border-color:rgba(200,149,90,.75)}
+@media (hover:hover) and (pointer:fine){.thumbnail:hover{background:rgba(243,235,221,.07)}}
+.t-body{display:flex;flex-direction:column;gap:3px;min-width:0}
+.t-name{font-size:15px;line-height:1.3;font-weight:500;color:var(--cream)}
+.t-range{font:500 12px/1.4 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--bronze)}
+.scrim{position:fixed;inset:0;z-index:150;background:rgba(8,5,2,.58);opacity:1;transition:opacity 220ms var(--ease)}
+.scrim[hidden]{display:none}
+@starting-style{.scrim{opacity:0}}
+
+@media (max-width:1100px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:767px){
+  .viewer{padding:12px 14px max(14px,env(safe-area-inset-bottom));gap:8px}
+  .identity{gap:10px}.identity img{width:24px;height:28px}h1.title{font-size:24px}
+  .stage{padding:6px 4px 10px}
+  .hint{font-size:12px}
+  footer{display:flex;justify-content:space-between;gap:6px}
+  .tools-left{gap:6px}.tool{padding:0 10px}.tool span{display:none}
+  .navigation{gap:0}.counter{min-width:64px;font-size:12px}
+  .pop{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;width:auto;max-height:80svh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 16px max(20px,env(safe-area-inset-bottom));transform-origin:bottom center}
+  .pop:before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:rgba(243,235,221,.22);margin:-8px auto 14px}
+  @starting-style{.pop{opacity:1;transform:translateY(100%)}}
+  .cards{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="viewer" id="viewer">
+  <header>
+    <div class="identity"><img src="mark-cream.svg" alt="TotalTex"><div><p class="eyebrow">Gift book 2027</p><h1 class="title">The whole range.</h1></div></div>
+  </header>
+  <main>
+    <div class="stage" id="stage">
+      <div class="book-frame" id="frame">
+        <div class="fp full" aria-hidden="true"></div><div class="fp rhalf" aria-hidden="true"></div><div class="fp lhalf" aria-hidden="true"></div>
+        <div class="fore left is-off" aria-hidden="true"><i class="lip"></i><i class="stack"></i></div>
+        <div class="fore right" aria-hidden="true"><i class="stack"></i><i class="lip"></i></div>
+        <div class="book" id="book"><div class="page hard r" data-density="hard"><img src="pages/front.webp" alt="Front cover" fetchpriority="high"></div></div>
+      </div>
+      <div class="status" role="status" id="status"></div>
+    </div>
+    <div class="hint-bar">
+      <p class="hint" id="hint">Drag a corner, or use the arrow keys</p>
+    </div>
+  </main>
+  <footer>
+    <div class="tools-left">
+      <button class="tool" id="thumb-toggle" aria-label="All pages" aria-expanded="false" aria-haspopup="dialog" aria-controls="thumbnails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1"/><rect x="14" y="5" width="7" height="14" rx="1"/></svg><span>All pages</span></button>
+    </div>
+    <div class="navigation"><button class="tool icon" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><output class="counter" id="counter" aria-live="polite">1 / 124</output><button class="tool icon" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button></div>
+    <div class="tools-right"><button class="tool" id="fullscreen" aria-label="Enter fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Fullscreen</span></button></div>
+  </footer>
+  <nav class="pop pop-pages" id="thumbnails" aria-label="Jump to page" data-pop hidden>
+    <div class="pop-head"><span class="label">All pages</span><span class="label" id="pages-count"></span></div>
+    <div class="cards" id="cards"></div>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+</div>
+<script id="page-data" type="application/json">[{"name":"Front cover","spread":false,"image":"front","from":1,"to":1},{"name":"Welcome","spread":false,"image":"page-2","from":2,"to":2},{"name":"A letter from all of us","spread":false,"image":"page-3","from":3,"to":3},{"name":"How this book works","spread":false,"image":"page-4","from":4,"to":4},{"name":"2027 planner","spread":true,"image":"page-5","from":5,"to":5},{"name":"2027 planner","spread":false,"image":"page-6","from":6,"to":6},{"name":"Where we started","spread":true,"image":"page-7","from":7,"to":7},{"name":"Bangladeshi buyers","spread":false,"image":"page-9","from":8,"to":8},{"name":"Who we are","spread":false,"image":"page-10","from":9,"to":9},{"name":"How thread is made","spread":true,"image":"page-11","from":10,"to":10},{"name":"How thread is made","spread":false,"image":"page-12","from":11,"to":11},{"name":"The range, 01 to 06","spread":false,"image":"page-13","from":12,"to":12},{"name":"The range, 07 to 11","spread":false,"image":"page-14","from":13,"to":13},{"name":"Made your way","spread":false,"image":"page-15","from":14,"to":14},{"name":"Made your way","spread":false,"image":"page-16","from":15,"to":15},{"name":"Certifications","spread":false,"image":"page-18","from":16,"to":16},{"name":"The floor","spread":true,"image":"page-19","from":17,"to":17},{"name":"The floor","spread":false,"image":"page-20","from":18,"to":18},{"name":"Daily capacity","spread":false,"image":"page-21","from":19,"to":19},{"name":"Global brands","spread":false,"image":"page-22","from":20,"to":20},{"name":"All eleven, by hand","spread":true,"image":"page-23","from":21,"to":21},{"name":"All eleven, by hand","spread":false,"image":"page-24","from":22,"to":22},{"name":"For you","spread":false,"image":"page-25","from":23,"to":23},{"name":"Thank you","spread":false,"image":"page-26","from":24,"to":24},{"name":"Lines of interest","spread":false,"image":"page-28","from":25,"to":25},{"name":"Ruled page","spread":false,"from":26,"to":122,"leftImage":"ruled-left","image":"ruled"},{"name":"Endpaper","spread":false,"image":"endpaper","from":123,"to":123},{"name":"Back cover","spread":false,"image":"back-clean","from":124,"to":124}]</script>
+<script src="vendor/page-flip.browser.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const root = $('viewer');
+  const groups = JSON.parse($('page-data').textContent);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const pages = groups.flatMap(g => Array.from({length:g.to - g.from + 1}, (_, k) => [g.leftImage && (g.from + k) % 2 === 0 ? g.leftImage : g.image, g.name]));
+  const N = pages.length, HARD_MS = 1080, SOFT_MS = 820;
+  const groupAt = i => groups.find(g => i + 1 >= g.from && i + 1 <= g.to);
+  let engine, layoutKey = '', geo = {W:1, tmax:8, lip:3};
+  const imagePath = name => `pages/${name}.webp`;
+  const thumbPath = name => `thumbs/${name}.webp`;
+  const withFallback = (image, full) => { image.onerror = () => { image.onerror = null; image.src = full; }; return image; };
+  const status = message => { $('status').textContent = message; };
+
+  // Input modality: focus rings only after the keyboard has been used.
+  addEventListener('keydown', event => { if (!['Shift','Control','Alt','Meta'].includes(event.key)) root.dataset.input = 'key'; }, true);
+  addEventListener('pointerdown', () => { root.dataset.input = 'pointer'; }, true);
+
+  try { if (localStorage.getItem('totaltex-book-hint')) $('hint').classList.add('hidden'); } catch {}
+  function hideHint() {
+    $('hint').classList.add('hidden');
+    try { localStorage.setItem('totaltex-book-hint', '1'); } catch {}
+  }
+
+  // Decode pages near the open spread ahead of the next turn.
+  function preload() {
+    const index = engine.getCurrentPageIndex();
+    document.querySelectorAll('.page img').forEach(image => {
+      if (Math.abs(Number(image.dataset.index) - index) <= 4) {
+        image.loading = 'eager';
+        image.decode().catch(() => status('A page could not load. Reload to try again.'));
+      }
+    });
+  }
+
+  // Where a turn from `index` lands (mirrors StPageFlip: cover alone, pairs, back cover alone).
+  function stepTo(index, dir) {
+    if (engine.getOrientation() === 'portrait') return dir === 0 ? Math.min(index + 1, N - 1) : Math.max(index - 1, 0);
+    if (dir === 0) return index === 0 ? 1 : Math.min(index + 2, N - 1);
+    return index === 1 ? 0 : index === N - 1 ? N - 3 : Math.max(index - 2, 0);
+  }
+
+  // Stack thickness, closed or open, and the centering shift via transforms and opacity.
+  function applyLayout(index, duration) {
+    const portrait = engine.getOrientation() === 'portrait', {W, tmax, lip} = geo, frame = $('frame');
+    const FW = portrait ? W : W * 2, front = !portrait && index === 0, back = !portrait && index === N - 1;
+    const left = Math.round(tmax * index / (N - 1)), right = tmax - left, offL = index === 0, offR = index === N - 1;
+    const leftExt = offL ? 0 : left + lip, rightExt = offR ? 0 : right + lip;
+    const objLeft = front ? FW / 2 : -leftExt, objRight = back ? FW / 2 : FW + rightExt;
+    const shift = FW / 2 - (objLeft + objRight) / 2;
+    frame.classList.toggle('crossing', !portrait && Boolean(groupAt(index).spread));
+    frame.classList.toggle('closed-front', front); frame.classList.toggle('closed-back', back);
+    frame.classList.toggle('closed', front || back); frame.classList.toggle('portrait', portrait);
+    frame.querySelector('.fore.left').classList.toggle('is-off', offL);
+    frame.querySelector('.fore.right').classList.toggle('is-off', offR);
+    frame.style.setProperty('--tl', `${left}px`); frame.style.setProperty('--tr', `${right}px`);
+    root.style.setProperty('--dur', `${reduced.matches ? 0 : duration}ms`);
+    root.style.setProperty('--shift', `${shift.toFixed(1)}px`);
+  }
+
+  // Keep counter, navigation buttons, and current page-index highlight in sync.
+  function update(duration = 240) {
+    const index = engine.getCurrentPageIndex(), portrait = engine.getOrientation() === 'portrait';
+    $('counter').textContent = `${index + 1} / ${N}`;
+    $('prev').disabled = index === 0; $('next').disabled = index === N - 1;
+    applyLayout(index, duration);
+    const visible = portrait || index === 0 || index === N - 1 ? [index] : [index, index + 1];
+    document.querySelectorAll('.thumbnail').forEach(button => {
+      const from = Number(button.dataset.index), to = Number(button.dataset.to);
+      button.setAttribute('aria-current', String(visible.some(i => i >= from && i <= to)));
+    });
+    preload();
+  }
+
+  // One hook for every turn: match flip timing and layout shift to the gesture.
+  function beforeFlip(fc, start, end, turned) {
+    const calc = fc.getCalculation(); if (!calc) return;
+    const dir = calc.getDirection(), index = engine.getCurrentPageIndex();
+    const portrait = engine.getOrientation() === 'portrait';
+    const hard = portrait ? (dir === 0 ? index === 0 || index + 1 === N - 1 : index === 1 || index === N - 1)
+                          : (dir === 0 ? index === 0 || index + 2 >= N - 1 : index === 1 || index === N - 1);
+    const time = reduced.matches ? 300 : hard ? HARD_MS : SOFT_MS;
+    engine.getSettings().flippingTime = time;
+    const duration = Math.round(Math.min(1, Math.hypot(end.x - start.x, end.y - start.y) / 1000) * time);
+    applyLayout(turned ? stepTo(index, dir) : index, duration);
+    if (turned) hideHint();
+  }
+
+  const LOOP_COUNT = 24, PITCH = 25.4 / 3;
+  const loopY = i => (210 - (LOOP_COUNT - 1) * PITCH) / 2 + i * PITCH;
+  function svg(className, viewBox, content) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    element.setAttribute('class', className); element.setAttribute('viewBox', viewBox);
+    element.setAttribute('preserveAspectRatio', 'none'); element.setAttribute('aria-hidden', 'true');
+    element.innerHTML = content; return element;
+  }
+  function makeHoles() {
+    return svg('holes', '0 0 8 210', Array.from({length:LOOP_COUNT}, (_, i) => '<rect class="punch" x="3" y="' + (loopY(i) - 1.8) + '" width="2" height="3.6" rx=".35" fill="#15110c" stroke="#9a8e7a" stroke-width=".25"/><path d="M3.2 ' + (loopY(i) - 1.4) + 'h1.6" stroke="#050403" stroke-width=".5"/>').join(''));
+  }
+  function makeWire() {
+    return svg('wire', '-15 0 30 210', '<defs><linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#08090a"/><stop offset=".28" stop-color="#4d4c48"/><stop offset=".44" stop-color="#181a1b"/><stop offset=".75" stop-color="#030405"/><stop offset="1" stop-color="#343534"/></linearGradient></defs>' + Array.from({length:LOOP_COUNT}, (_, i) => {
+      const y = loopY(i);
+      return '<g class="loop-pair">' + [-.85, .85].map(d => {
+        const t = y + d;
+        const path = 'M-10 ' + t + ' C-13 ' + (t - 5) + ',13 ' + (t - 5) + ',10 ' + t + ' C8 ' + (t + 3) + ',-8 ' + (t + 3) + ',-10 ' + t;
+        return '<path d="' + path + '" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.6" transform="translate(.3 .6)"/><path d="' + path + '" fill="none" stroke="url(#metal)" stroke-width=".85"/><path d="M-9.8 ' + (t - .3) + ' C-10.8 ' + (t - 3.3) + ',10.8 ' + (t - 3.3) + ',9.8 ' + (t - .3) + '" fill="none" stroke="#aaa9a3" stroke-opacity=".42" stroke-width=".16"/>';
+      }).join('') + '</g>';
+    }).join(''));
+  }
+
+  // Size and mount the StPageFlip instance inside the stage.
+  function mount() {
+    const stage = $('stage'), mobile = innerWidth < 768, lip = mobile ? 2 : 3;
+    const availableWidth = stage.clientWidth - (mobile ? 12 : 44), availableHeight = stage.clientHeight - (mobile ? 16 : 36);
+    const tmaxOf = w => mobile ? 7 : Math.max(8, Math.min(16, Math.round(w * .032)));
+    const fit = reserve => Math.floor(Math.min((availableWidth - reserve) / (mobile ? 1 : 2), availableHeight * 154 / 210));
+    let width = fit(0), tmax = tmaxOf(width); width = fit(2 * (tmax + lip)); tmax = tmaxOf(width);
+    const mm = width / 154, height = mm * 210;
+    const key = `${width}:${mobile}:${reduced.matches}`;
+    if (key === layoutKey || width < 1) return;
+    layoutKey = key; geo = {W:width, tmax, lip};
+    const index = engine ? engine.getCurrentPageIndex() : 0;
+    if (engine) {
+      engine.destroy();
+      const book = document.createElement('div'); book.className = 'book'; book.id = 'book';
+      $('frame').querySelector('.fore.right').after(book);
+    }
+    const frame = $('frame');
+    frame.style.width = `${width * (mobile ? 1 : 2)}px`; frame.style.height = `${height}px`;
+    frame.style.setProperty('--mm', `${mm}px`); frame.style.setProperty('--gap', `${mm * 12}px`);
+    frame.querySelector('.wire')?.remove();
+    frame.append(makeWire());
+    frame.style.setProperty('--tmax', `${tmax}px`); frame.style.setProperty('--lip', `${lip}px`);
+    frame.style.setProperty('--o', `${Math.max(4, Math.round(width * 2.5 / 148))}px`);
+    $('book').replaceChildren();
+    const elements = pages.map(([name, label], i) => {
+      const hard = i === 0 || i === N - 1, page = document.createElement('div');
+      page.className = `page ${hard ? 'hard ' : ''}${i % 2 ? 'l' : 'r'}`; page.dataset.density = hard ? 'hard' : 'soft';
+      const image = document.createElement('img');
+      image.alt = `${i + 1}. ${label}`; image.dataset.index = i;
+      image.loading = i < 4 ? 'eager' : 'lazy'; image.decoding = 'async'; image.draggable = false;
+      image.src = imagePath(name);
+      const sheen = document.createElement('i'); sheen.className = 'sheen'; sheen.setAttribute('aria-hidden', 'true');
+      const paper = document.createElement('div'); paper.className = 'paper';
+      paper.append(image, sheen, makeHoles()); page.append(paper); $('book').append(page); return page;
+    });
+    engine = new St.PageFlip($('book'), {
+      width, height, size:'fixed', autoSize:false, showCover:true, drawShadow:!reduced.matches,
+      maxShadowOpacity:.45, flippingTime:reduced.matches ? 300 : SOFT_MS,
+      usePortrait:true, mobileScrollSupport:false, useMouseEvents:!reduced.matches,
+      showPageCorners:!reduced.matches, startPage:index, swipeDistance:25,
+    });
+    engine.on('flip', () => update());
+    engine.on('changeOrientation', () => { if (engine.getPageCount()) update(0); });
+    engine.on('init', () => update(0));
+    engine.loadFromHTML(elements);
+    const fc = engine.getFlipController(), animate = fc.animateFlippingTo.bind(fc);
+    fc.animateFlippingTo = (start, end, turned, settle = true) => { if (settle) beforeFlip(fc, start, end, turned); animate(start, end, turned, settle); };
+    // Decode distant pages during idle time after the first spread is visible.
+    const decodeRest = async () => {
+      for (const image of document.querySelectorAll('.page img')) {
+        image.loading = 'eager';
+        try { await image.decode(); } catch { status('A page could not load. Reload to try again.'); }
+      }
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(decodeRest, {timeout:1800}); else setTimeout(decodeRest, 1000);
+    update(0);
+  }
+
+  function fade() { $('book').animate([{opacity:.35}, {opacity:1}], {duration:reduced.matches ? 300 : 180, easing:'cubic-bezier(.22,1,.36,1)'}); }
+  function turn(direction) {
+    if (!['read', 'fold_corner'].includes(engine.getState())) return;
+    if (reduced.matches) { if (direction > 0) engine.turnToNextPage(); else engine.turnToPrevPage(); fade(); hideHint(); }
+    else if (direction > 0) engine.flipNext(); else engine.flipPrev();
+  }
+  function jump(index) { engine.turnToPage(index); update(); hideHint(); }
+
+  // Page index popover
+  function closePages(restore = true) {
+    const pop = $('thumbnails'), trigger = $('thumb-toggle');
+    if (pop.hidden) return false;
+    pop.hidden = true; trigger.setAttribute('aria-expanded', 'false'); $('scrim').hidden = true;
+    if (restore) trigger.focus({preventScroll:true});
+    return true;
+  }
+  function openPages() {
+    const pop = $('thumbnails'), trigger = $('thumb-toggle');
+    pop.hidden = false; trigger.setAttribute('aria-expanded', 'true'); $('scrim').hidden = innerWidth >= 768;
+    ($('cards').querySelector('[aria-current=true]') || pop.querySelector('button'))?.focus({preventScroll:true});
+  }
+  function togglePages() { if ($('thumbnails').hidden) openPages(); else closePages(true); }
+  $('scrim').addEventListener('pointerdown', () => closePages(true));
+  document.addEventListener('pointerdown', event => { if (!event.target.closest('[data-pop],#thumb-toggle,#scrim')) closePages(false); });
+
+  function roving(container, selector, columns) {
+    container.addEventListener('keydown', event => {
+      const items = [...container.querySelectorAll(selector)], at = items.indexOf(document.activeElement); if (at < 0) return;
+      const steps = {ArrowRight:1, ArrowLeft:-1, ArrowDown:columns(), ArrowUp:-columns()};
+      const next = event.key in steps ? at + steps[event.key] : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : null;
+      if (next === null) return;
+      event.preventDefault();
+      if (next < 0 || next >= items.length) return;
+      items[next].focus();
+    });
+  }
+  const columnsOf = element => () => getComputedStyle(element).gridTemplateColumns.split(' ').length;
+
+  // Populate the All pages index from the clean group list.
+  const cards = $('cards');
+  groups.forEach(group => {
+    const button = document.createElement('button'); button.className = 'thumbnail'; button.dataset.index = group.from - 1; button.dataset.to = group.to - 1;
+    const range = group.from === group.to ? `Page ${group.from}` : `Pages ${group.from} to ${group.to}`;
+    button.setAttribute('aria-label', `${group.name}, ${range.toLowerCase()}.`);
+    const image = withFallback(document.createElement('img'), imagePath(group.image));
+    image.alt = ''; image.loading = 'lazy'; image.src = thumbPath(group.image);
+    const body = document.createElement('span'); body.className = 't-body';
+    for (const [cls, text] of [['t-name', group.name], ['t-range', range]]) {
+      const span = document.createElement('span'); span.className = cls; span.textContent = text; body.append(span);
+    }
+    button.append(image, body);
+    button.onclick = () => { jump(group.from - 1); closePages(true); };
+    cards.append(button);
+  });
+  $('pages-count').textContent = `${N} pages`;
+  roving(cards, '.thumbnail', columnsOf(cards));
+  $('thumb-toggle').onclick = togglePages;
+
+  $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
+  async function fullscreen() {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); else await root.requestFullscreen(); }
+    catch { status('Fullscreen is unavailable here.'); }
+  }
+  $('fullscreen').onclick = fullscreen;
+  document.addEventListener('fullscreenchange', () => $('fullscreen').setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { if (closePages(true)) event.preventDefault(); return; }
+    if (event.target.closest?.('[data-pop]') || event.target.matches('select,input,textarea') || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); turn(event.key === 'ArrowRight' ? 1 : -1); }
+    else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); jump(event.key === 'Home' ? 0 : N - 1); }
+    else if (event.key.toLowerCase() === 'f') { event.preventDefault(); fullscreen(); }
+  });
+  let pointer;
+  $('frame').addEventListener('pointerdown', event => { if (reduced.matches) pointer = {x:event.clientX, y:event.clientY}; });
+  $('frame').addEventListener('pointerup', event => {
+    if (!reduced.matches || !pointer) return;
+    const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y; pointer = null;
+    if (Math.abs(dx) > 25 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1);
+    else {
+      const bounds = $('frame').getBoundingClientRect();
+      if (event.clientX < bounds.left + bounds.width * .2) turn(-1);
+      else if (event.clientX > bounds.right - bounds.width * .2) turn(1);
+    }
+  });
+  $('frame').addEventListener('pointercancel', () => { pointer = null; });
+  new ResizeObserver(mount).observe($('stage'));
+  reduced.addEventListener('change', mount);
+  mount();
+})();
+</script>
+</body>
+</html>

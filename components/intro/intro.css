@@ -1,18 +1,134 @@
+/*
+ * Redesigned preloader styles in Ash Form (#18) charcoal, mist type,
+ * copper thread, frosted glass panel (F01), and blue-hour dusk tint.
+ * Imported by components/intro/intro.tsx.
+ */
 @layer theme, base, components, utilities;
 @layer components {
-  .intro.journey-intro { z-index: 60; color: var(--ink); animation: intro-fail-open 1ms step-end 4s forwards; }
-  .journey-intro .intro-paper { position: absolute; inset: 0; background: var(--bg); }
-  .intro-journey { position: absolute; top: 50%; left: 14vw; width: 72vw; }
-  .journey-intro .intro-number-mask { position: absolute; bottom: 20px; overflow: hidden; }
-  .journey-intro .intro-counter { position: static; opacity: 1; font-size: clamp(72px, 12vw, 192px); text-shadow: none; }
-  .journey-intro .intro-digit { height: 1.06em; }
-  .journey-intro .intro-digit > span:empty { transform: translateY(100%); }
-  .intro-label-mask { overflow: hidden; padding-top: 20px; }
-  .journey-intro .clocks { display: flex; justify-content: space-between; width: 100%; }
-  .journey-intro .clock { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .journey-intro .clock[data-zone="Asia/Dhaka"] { order: -1; }
-  .journey-intro .clock[data-zone="America/Edmonton"] { align-items: flex-end; }
-  .journey-intro .clock-figure { display: none; }
-  .intro-curtain { position: absolute; inset: 0; width: 100%; height: 118%; fill: var(--ink); transform: scaleY(0); transform-origin: 50% 42.37%; }
-  @media (prefers-reduced-motion: reduce) { .intro.journey-intro { display: none; } }
+  .intro.thread-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    overflow: hidden;
+    animation: intro-fail-open 1ms step-end 5.4s forwards;
+  }
+
+  /* Two frosted charcoal-blue-hour veil panels that part smoothly on room:ready. */
+  .thread-intro .intro-half {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: calc(50% + 1px);
+    background-color: rgba(36, 35, 41, 0.94);
+    background-image:
+      linear-gradient(180deg, rgba(30, 38, 52, 0.42) 0%, rgba(36, 35, 41, 0.14) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 100% 100%, 160px 160px;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    will-change: transform, opacity;
+  }
+
+  .thread-intro .intro-half-top {
+    top: 0;
+    border-bottom: 1px solid rgb(190 207 212 / .12);
+  }
+
+  .thread-intro .intro-half-bottom {
+    bottom: 0;
+    background-image:
+      linear-gradient(0deg, rgba(24, 29, 40, 0.48) 0%, rgba(36, 35, 41, 0.14) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
+    border-top: 1px solid rgb(190 207 212 / .12);
+  }
+
+  /* Centered frosted architectural badge matching .chrome-top / .chrome-bottom. */
+  .thread-intro .intro-card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(86vw, 560px);
+    padding: clamp(20px, 3vw, 32px) clamp(24px, 4vw, 40px);
+    border-radius: 18px;
+    background: rgb(36 35 41 / .76);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgb(190 207 212 / .16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .thread-intro .intro-wordmark {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 800;
+    font-variation-settings: "wdth" 120;
+    font-size: clamp(24px, 4.2vw, 44px);
+    letter-spacing: .04em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: #F3F4F2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .thread-intro .intro-sub {
+    font-family: var(--font-body), sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: #BECFD4;
+  }
+
+  /* Full-width copper thread SVG aligned across the 50 percent seam. */
+  .thread-intro .intro-thread-svg {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 44px;
+    transform: translateY(-50%);
+    overflow: visible;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .thread-intro .intro-thread-track {
+    fill: none;
+    stroke: rgb(190 207 212 / .14);
+    stroke-width: 1px;
+  }
+
+  .thread-intro .intro-thread-stroke {
+    fill: none;
+    stroke: #DF855D;
+    stroke-width: 1.5px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .thread-intro .intro-stitch-run {
+    stroke-dasharray: 6 4;
+  }
+
+  .thread-intro .intro-taut {
+    opacity: 0;
+  }
+
+  .thread-intro .intro-needle {
+    fill: #DF855D;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thread-intro .intro-thread-svg,
+    .thread-intro .intro-card {
+      display: none;
+    }
+  }
 }

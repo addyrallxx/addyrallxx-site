@@ -39,3 +39,10 @@ raw-assets/
 /*.tmp.mjs
 /shot-*.png
 assets-src/
+
+# agent briefs and reports, scratch output
+scratch-preview/
+components/**/brief*.md
+components/**/report*.md
+public/**/report.md
+assets-src/

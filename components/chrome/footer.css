@@ -1,0 +1,330 @@
+/*
+ * Quiet Ash Form (#18) footer styles with F04 parallax entrance and frosted
+ * disclosure panels for credits, privacy, and terms.
+ * Imported by components/chrome/footer.tsx.
+ */
+@layer theme, base, components, utilities;
+@layer components {
+  .rich-footer {
+    position: relative;
+    z-index: 2;
+    background: #242329;
+    color: #F3F4F2;
+    border-top: 1px solid rgb(190 207 212 / .14);
+    padding: clamp(48px, 6vw, 88px) var(--gutter) clamp(32px, 4vw, 56px);
+    overflow: clip;
+  }
+
+  /* Standalone variant used on subpages (/school, /work/[slug]) outside Contact. */
+  .rich-footer--standalone {
+    margin-top: clamp(48px, 6vw, 96px);
+    padding-bottom: clamp(92px, 10vw, 128px);
+  }
+
+  /* Embedded inside Contact: align flush with Contact padding and bottom clearance. */
+  .contact .rich-footer {
+    margin-inline: calc(var(--gutter) * -1);
+    margin-top: clamp(32px, 4vw, 56px);
+    padding-bottom: 16px;
+  }
+
+  .rich-footer-inner {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(32px, 4.5vw, 64px);
+    will-change: transform, opacity;
+  }
+
+  .rich-footer-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: clamp(24px, 3vw, 40px) var(--gutter);
+    align-items: start;
+  }
+
+  .rich-footer-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .rich-footer-col--nav { grid-column: 1 / 4; }
+  .rich-footer-col--connect { grid-column: 4 / 8; }
+  .rich-footer-col--time { grid-column: 8 / 13; }
+
+  .rich-footer-heading {
+    color: #BECFD4;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 4px;
+  }
+
+  .rich-footer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .rich-footer-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: #F3F4F2;
+    text-decoration: none;
+    transition: color 240ms var(--ease-out);
+  }
+
+  .rich-footer-link:hover,
+  .rich-footer-link:focus-visible {
+    color: #DF855D;
+  }
+
+  /* B05 quiet arrow shift on hover/focus. */
+  .rich-footer-arrow {
+    display: inline-block;
+    color: #BECFD4;
+    transition: transform 280ms var(--ease-out), color 240ms var(--ease-out);
+  }
+
+  .rich-footer-link:hover .rich-footer-arrow,
+  .rich-footer-link:focus-visible .rich-footer-arrow {
+    color: #DF855D;
+    transform: translate(3px, -2px);
+  }
+
+  .rich-footer-time-box {
+    background: rgb(45 44 51 / .78);
+    border: 1px solid rgb(190 207 212 / .14);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rich-footer-time-box .clocks {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    color: #BECFD4;
+  }
+
+  .rich-footer-time-box .clock-digits {
+    color: #F3F4F2;
+  }
+
+  .rich-footer-availability {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #BECFD4;
+    font-size: 13px;
+  }
+
+  /* Frosted disclosure strip for Credits, Privacy, and Terms. */
+  .rich-footer-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rich-footer-panel {
+    background: rgb(45 44 51 / .72);
+    border: 1px solid rgb(190 207 212 / .14);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: border-color 260ms var(--ease-out);
+  }
+
+  .rich-footer-panel[open] {
+    border-color: rgb(223 133 93 / .45);
+  }
+
+  .rich-footer-panel summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 48px;
+    padding: 12px 18px;
+    color: #F3F4F2;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .rich-footer-panel summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .rich-footer-panel summary:hover,
+  .rich-footer-panel summary:focus-visible {
+    color: #DF855D;
+  }
+
+  .rich-footer-caret {
+    width: 10px;
+    height: 10px;
+    border-right: 1.5px solid #BECFD4;
+    border-bottom: 1.5px solid #BECFD4;
+    transform: rotate(45deg);
+    transition: transform 320ms var(--ease-out), border-color 240ms var(--ease-out);
+    flex-shrink: 0;
+  }
+
+  .rich-footer-panel[open] .rich-footer-caret {
+    transform: rotate(225deg);
+    border-color: #DF855D;
+  }
+
+  .rich-footer-panel-body {
+    padding: 0 18px 18px;
+    border-top: 1px solid rgb(190 207 212 / .1);
+    color: #BECFD4;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .rich-footer-panel-body p {
+    margin-top: 14px;
+    max-width: 72ch;
+  }
+
+  .rich-footer-credits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 24px;
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 0;
+  }
+
+  .rich-footer-credit {
+    padding-top: 12px;
+    border-top: 1px solid rgb(190 207 212 / .1);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .rich-footer-credit-title {
+    color: #F3F4F2;
+    font-weight: 500;
+  }
+
+  .rich-footer-credit-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 13px;
+    color: #BECFD4;
+  }
+
+  .rich-footer-credit-meta a {
+    color: #DF855D;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .rich-footer-credit-note {
+    font-size: 13px;
+    color: rgb(190 207 212 / .82);
+  }
+
+  .rich-footer-legal-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* Oversized wordmark band (F04 / F02 quiet sign-off). */
+  .rich-footer-mark-wrap {
+    overflow: hidden;
+    padding-top: 8px;
+    border-top: 1px solid rgb(190 207 212 / .14);
+  }
+
+  .rich-footer-mark {
+    display: block;
+    font-family: var(--font-display), sans-serif;
+    font-weight: 800;
+    font-variation-settings: "wdth" 125;
+    text-transform: uppercase;
+    font-size: clamp(44px, 10.6vw, 176px);
+    line-height: .88;
+    letter-spacing: -.02em;
+    color: #F3F4F2;
+    user-select: none;
+    will-change: transform;
+  }
+
+  .rich-footer-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    color: #BECFD4;
+    padding-top: 8px;
+  }
+
+  .rich-footer-top-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: #F3F4F2;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color 240ms var(--ease-out);
+  }
+
+  .rich-footer-top-btn:hover,
+  .rich-footer-top-btn:focus-visible {
+    color: #DF855D;
+  }
+
+  .rich-footer a:focus-visible,
+  .rich-footer button:focus-visible,
+  .rich-footer summary:focus-visible {
+    outline: 2px solid #DF855D;
+    outline-offset: 4px;
+  }
+
+  /* Fixed clocks and availability would duplicate the footer's own: fade them while the footer is in view. */
+  html .chrome-bottom { transition: opacity 320ms var(--ease-out), visibility 0s linear 0s; }
+  html[data-footer-view="true"] .chrome-bottom { opacity: 0; visibility: hidden !important; pointer-events: none; transition: opacity 320ms var(--ease-out), visibility 0s linear 320ms; }
+
+  @media (max-width: 900px) {
+    .rich-footer-col--nav { grid-column: 1 / 7; }
+    .rich-footer-col--connect { grid-column: 7 / 13; }
+    .rich-footer-col--time { grid-column: 1 / 13; }
+    .rich-footer-credits,
+    .rich-footer-legal-row { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 600px) {
+    .rich-footer-col--nav,
+    .rich-footer-col--connect,
+    .rich-footer-col--time { grid-column: 1 / 13; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rich-footer-inner,
+    .rich-footer-mark {
+      will-change: auto;
+    }
+    .rich-footer-arrow,
+    .rich-footer-caret {
+      transition: none;
+    }
+  }
+}
