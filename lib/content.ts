@@ -49,10 +49,10 @@ export const HERO = {
   // The resume line. A recruiter gets who, where, when and what next
   // before scrolling, so the display line never has to carry it.
   facts: [
-    { label: "Studying", value: "Computer Science, University of Calgary, April 2028" },
-    { label: "Running", value: "Co-founder, Puzzled" },
+    { label: "Studying", value: "Computer Science, University of Calgary" },
+    { label: "Running", value: "Puzzled and Handled" },
     { label: "Taking over", value: "Named successor, TotalTex, Dhaka" },
-    { label: "Looking for", value: "Summer 2027 internships" },
+    { label: "Looking for", value: "Summer internships" },
   ],
 };
 

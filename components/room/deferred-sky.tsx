@@ -1,26 +1,28 @@
 "use client";
 // The document sky can wait while the opaque room covers the first viewport.
 import { useEffect, useState } from "react";
-import dynamic from "next/dynamic";
+import type { ComponentType } from "react";
 
-const Sky = dynamic(() => import("@/components/sky/sky").then(module => module.Sky), { ssr: false });
+
 
 /** Start the shared sky after the room stops covering the viewport. */
 export function DeferredSky() {
-  const [needed, setNeeded] = useState(false);
+  const [Sky, setSky] = useState<ComponentType | null>(null);
   useEffect(() => {
+    let disposed = false;
+    const load = () => { void import("@/components/sky/sky").then(({ Sky }) => { if (!disposed) setSky(() => Sky); }).catch(() => {}); };
     const room = document.querySelector(".room-scene");
     if (!room) {
-      const frame = requestAnimationFrame(() => setNeeded(true));
-      return () => cancelAnimationFrame(frame);
+      const frame = requestAnimationFrame(load);
+      return () => { disposed = true; cancelAnimationFrame(frame); };
     }
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio > .8) return;
       observer.disconnect();
-      setNeeded(true);
+      load();
     }, { threshold: .8 });
     observer.observe(room);
-    return () => observer.disconnect();
+    return () => { disposed = true; observer.disconnect(); };
   }, []);
-  return needed ? <Sky /> : <div className="sky" aria-hidden="true" />;
+  return Sky ? <Sky /> : <div className="sky" aria-hidden="true" />;
 }

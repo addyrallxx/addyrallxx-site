@@ -100,7 +100,7 @@ export function Contact() {
   };
 
   return (
-    <section ref={root} id="contact" className="home-section contact seam-curve" aria-labelledby="contact-heading">
+    <section ref={root} id="contact" className="home-section contact" aria-labelledby="contact-heading">
       <GradientMesh place="contact" />
       <SectionReveal>
         <div className="contact-parallax-head">

@@ -1,4 +1,8 @@
 @layer components {
   .chrome .chrome-nav a[aria-current="page"] { color: var(--bg); text-decoration: none; }
   .menu-sheet nav a[aria-current="page"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  /* Hide fixed bottom clock/status pills on phones after scrolling past the hero. */
+  @media (max-width: 767px) {
+    .chrome .chrome-bottom[data-hidden-phone="true"] { opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(16px); }
+  }
 }

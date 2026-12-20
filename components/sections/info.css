@@ -7,7 +7,8 @@
 @layer components {
   .info-section {
     background: #D9E3E4;
-    scroll-margin-top: 84px;
+    scroll-margin-top: 96px;
+    padding-top: 112px;
     will-change: transform, opacity;
   }
 
@@ -15,7 +16,7 @@
     grid-column: 1 / 6;
     align-self: start;
     position: sticky;
-    top: 130px;
+    top: 112px;
   }
 
   .info-year {
@@ -103,6 +104,12 @@
     }
   }
 
+  @media (max-width: 767px) {
+    .info-section {
+      padding-top: 96px;
+    }
+  }
+
   @media (max-width: 719px) {
     .info-profile {
       position: static;
@@ -141,8 +148,8 @@
     display: inline-block;
     overflow: hidden;
     vertical-align: top;
-    padding-bottom: .12em;
-    margin-bottom: -.12em;
+    padding-bottom: max(6px, .12em);
+    margin-bottom: -6px;
   }
 
   .info-title .info-char {

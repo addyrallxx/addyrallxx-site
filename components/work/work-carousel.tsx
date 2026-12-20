@@ -3,15 +3,15 @@
 /**
  * Work carousel with an expanding window transition (docs/REDESIGN-1220.md).
  * Every project uses the Puzzled composition: centered heading link above a 16:9 player.
- * Rendered by components/sections/work.tsx. Uses WORK (lib/content.ts) and WORK_MEDIA (lib/work-media.ts).
+ * Rendered by app/page.tsx. Uses WORK (lib/content.ts) and WORK_MEDIA (lib/work-media.ts).
  */
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TransitionLink as Link } from "@/components/page-transition";
-import { ScrollVideo } from "@/components/ui/scroll-video";
+import { whenNearby } from "@/components/ui/when-nearby";
 import { usePrefersReducedMotion } from "@/components/ui/use-reduced-motion";
 import { WORK, WORK_LABEL, type Project } from "@/lib/content";
 import { WORK_MEDIA, type WorkMedia } from "@/lib/work-media";
@@ -35,7 +35,8 @@ const JUMP_DURATION_S = 0.68;
 const LIVE_WIDTH = 1600;
 const LIVE_HEIGHT = 1000;
 const LIVE_TIMEOUT_MS = 4000;
-const SLIDE_INTERVAL_MS = 3200;
+const SlideDeck = lazy(() => import("./slide-deck"));
+const ScrollVideo = lazy(() => import("@/components/ui/scroll-video").then(module => ({ default: module.ScrollVideo })));
 const PHONE_QUERY = "(max-width: 767px)";
 
 // External project URLs; puzzled, totaltex-ops and meridian stay on /work/<slug>.
@@ -393,56 +394,23 @@ type SlideShowProps = {
   reduced: boolean;
 };
 
-// Cross-fades screenshots every 3.2 s; each starts full-frame (contain, scale 1.0) and zooms to 1.08.
+// Keep a responsive poster in the server output and until the deck module arrives.
 function SlideShow({ slides, poster, label, active, preload, reduced }: SlideShowProps) {
-  const [idx, setIdx] = useState(0);
-  const count = slides.length;
-
-  useEffect(() => {
-    if (!active || reduced || count <= 1) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setIdx(prev => (prev + 1) % count);
-    }, SLIDE_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [active, reduced, count]);
-
-  if (!preload || count === 0) {
-    return (
-      <div className="wc-slideshow" data-active="false">
-        <Image
-          className="wc-slide-img"
-          data-current="true"
-          src={poster}
-          alt={label}
-          fill
-          quality={90}
-          sizes="(max-width: 767px) 100vw, 920px"
-          loading={preload ? "eager" : "lazy"}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="wc-slideshow" data-active={active && !reduced ? "true" : "false"}>
-      {slides.map((src, i) => {
-        const isCurrent = i === idx;
-        return (
-          <Image
-            key={src}
-            className="wc-slide-img"
-            data-current={isCurrent ? "true" : "false"}
-            src={src}
-            alt={isCurrent ? label : ""}
-            fill
-            quality={90}
-            sizes="(max-width: 767px) 100vw, 920px"
-            loading="eager"
-          />
-        );
-      })}
+  const fallback = (
+    <div className="wc-slideshow" data-active="false">
+      <Image
+        className="wc-slide-img"
+        data-current="true"
+        src={poster}
+        alt={label}
+        fill
+        quality={90}
+        sizes="(max-width: 767px) 100vw, 920px"
+        loading={preload ? "eager" : "lazy"}
+      />
     </div>
   );
+  return preload && slides.length ? <Suspense fallback={fallback}><SlideDeck slides={slides} label={label} active={active} reduced={reduced} /></Suspense> : fallback;
 }
 
 type SlideMediaProps = {
@@ -518,7 +486,9 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, preloa
   let inner: React.ReactNode;
 
   if (item.slug === "puzzled" && media.mp4 && preload) {
-    inner = <ScrollVideo mp4={media.mp4} webm={media.webm} poster={media.poster} label={displayName} />;
+    inner = <Suspense fallback={<Image className="wc-media-asset" src={media.poster} alt={displayName} fill quality={90} sizes="(max-width: 767px) 100vw, 920px" />}>
+      <ScrollVideo mp4={media.mp4} webm={media.webm} poster={media.poster} label={displayName} />
+    </Suspense>;
   } else if (media.kind === "live" && media.src) {
     inner = (
       <LiveSiteFrame
@@ -847,23 +817,27 @@ export function WorkCarousel() {
     // Phone (<768px): vertical sequence, same window reveal over 160px of scroll, no pin.
     mm.add("(max-width: 767px)", () => {
       const slides = slideRefs.current.filter((s): s is HTMLElement => s !== null);
-      const triggers: ScrollTrigger[] = [];
+      const slideMotion: (() => void)[] = [];
 
       slides.forEach((slide, i) => {
         if (i === 0) return;
-        const tween = gsap.timeline({ scrollTrigger: { trigger: slide, start: "top 92%", end: "+=160", scrub: .35 } });
-        tween.fromTo(
-          slide,
-          { clipPath: WINDOW_START },
-          {
-            clipPath: WINDOW_END,
-            ease: easeWindow,
-            duration: 1,
-          }, 0
-        );
-        const inner = slide.querySelector(".wc-slide-inner");
-        if (inner) tween.fromTo(inner, { opacity: 0 }, { opacity: 1, duration: 1 - revealStart, ease: "power2.out" }, revealStart);
-        if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
+        slideMotion.push(whenNearby(slide, () => {
+          const context = gsap.context(() => {
+            const tween = gsap.timeline({ scrollTrigger: { trigger: slide, start: "top 92%", end: "+=160", scrub: .35 } });
+            tween.fromTo(
+              slide,
+              { clipPath: WINDOW_START },
+              {
+                clipPath: WINDOW_END,
+                ease: easeWindow,
+                duration: 1,
+              }, 0
+            );
+            const inner = slide.querySelector(".wc-slide-inner");
+            if (inner) tween.fromTo(inner, { opacity: 0 }, { opacity: 1, duration: 1 - revealStart, ease: "power2.out" }, revealStart);
+          }, slide);
+          return () => context.revert();
+        }));
       });
 
       const media = slides.map(slide => slide.querySelector<HTMLElement>(".wc-media")!);
@@ -888,7 +862,7 @@ export function WorkCarousel() {
       return () => {
         document.removeEventListener("visibilitychange", onVisibility);
         io.disconnect();
-        triggers.forEach(tr => tr.kill());
+        slideMotion.forEach(dispose => dispose());
         videoRefs.current.forEach(entry => pauseEntry(entry));
       };
     });

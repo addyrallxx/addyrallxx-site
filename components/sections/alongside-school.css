@@ -7,7 +7,7 @@
 @layer components {
   .alongside-section {
     position: relative;
-    scroll-margin-top: 84px;
+    scroll-margin-top: 96px;
   }
 
   .alongside-row {
@@ -19,6 +19,8 @@
   .alongside-line-mask {
     display: block;
     overflow: hidden;
+    padding-bottom: 6px;
+    line-height: 1.45;
   }
 
   .alongside-title-inner,

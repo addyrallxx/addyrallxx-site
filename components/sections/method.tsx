@@ -76,7 +76,7 @@ export function Method() {
               ease: "none",
               scrollTrigger: {
                 trigger: row,
-                start: "top 90%",
+                start: "top 92%",
                 end: "top 62%",
                 scrub: 0.75,
               },

@@ -175,8 +175,10 @@ export function ServicesViewer() {
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const stackVideoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const prevActiveRef = useRef<number | null>(null);
+  const loadedRef = useRef(false);
   const [active, setActive] = useState(0);
   const [isManual, setIsManual] = useState(false);
+  const [nearViewport, setNearViewport] = useState(false);
 
   const items = SERVICES.items.map((item, index) => ({
     ...item,
@@ -202,7 +204,9 @@ export function ServicesViewer() {
       const layer = layerRefs.current[i];
       const inner = mediaRefs.current[i];
       if (layer) {
-        layer.style.clipPath = `inset(${(1 - eased) * 100}% 0% 0% 0%)`;
+        const clampedReveal = Math.max(0, Math.min(1, eased));
+        layer.style.clipPath = `inset(${(1 - clampedReveal) * 100}% 0% 0% 0% round 16px)`;
+        layer.style.visibility = clampedReveal <= 0.001 ? "hidden" : "visible";
       }
       if (inner) {
         inner.style.transform = `scale(${1.04 - 0.04 * eased})`;
@@ -225,7 +229,10 @@ export function ServicesViewer() {
       for (let i = 1; i <= SEGMENTS; i += 1) {
         const layer = layerRefs.current[i];
         const inner = mediaRefs.current[i];
-        if (layer) layer.style.clipPath = "";
+        if (layer) {
+          layer.style.clipPath = "";
+          layer.style.visibility = "";
+        }
         if (inner) inner.style.transform = "";
       }
 
@@ -249,8 +256,34 @@ export function ServicesViewer() {
     []
   );
 
+  // Defer video source attachment until the section is within 1.5 viewports.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || nearViewport) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "150% 0px 150% 0px" }
+    );
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+
   // Sync video playback: set muted as a property before play(), restart from 0 on activation.
   useEffect(() => {
+    if (!nearViewport) return;
+    const justLoaded = !loadedRef.current;
+    if (justLoaded) {
+      loadedRef.current = true;
+      [...videoRefs.current, ...stackVideoRefs.current].forEach((video) => {
+        if (video) video.load();
+      });
+    }
+
     const isDesktop = window.matchMedia("(min-width: 900px)").matches;
     const isBecomingActive = prevActiveRef.current !== active;
     prevActiveRef.current = active;
@@ -293,7 +326,7 @@ export function ServicesViewer() {
         video.pause();
       }
     });
-  }, [active]);
+  }, [active, nearViewport]);
 
   // Attach ScrollTrigger on desktop only when reduced motion is not requested.
   useEffect(() => {
@@ -315,7 +348,10 @@ export function ServicesViewer() {
           for (let i = 1; i <= SEGMENTS; i += 1) {
             const layer = layerRefs.current[i];
             const inner = mediaRefs.current[i];
-            if (layer) layer.style.clipPath = "";
+            if (layer) {
+              layer.style.clipPath = "";
+              layer.style.visibility = "";
+            }
             if (inner) inner.style.transform = "";
           }
           return;
@@ -424,16 +460,20 @@ export function ServicesViewer() {
                           }}
                           className={`sv-media-el${item.evidence.fit === "contain" ? " sv-media-el--contain" : ""}`}
                           muted
-                          autoPlay={item.index === 0}
+                          autoPlay={nearViewport && item.index === 0}
                           loop
                           playsInline
-                          preload="auto"
+                          preload="none"
                           poster={item.evidence.poster}
                           aria-label={item.evidence.alt}
                         >
-                          <source src={item.evidence.mp4} type="video/mp4" />
-                          {item.evidence.webm && (
-                            <source src={item.evidence.webm} type="video/webm" />
+                          {nearViewport && (
+                            <>
+                              <source src={item.evidence.mp4} type="video/mp4" />
+                              {item.evidence.webm && (
+                                <source src={item.evidence.webm} type="video/webm" />
+                              )}
+                            </>
                           )}
                         </video>
                       ) : item.evidence.kind === "slides" ? (
@@ -483,16 +523,20 @@ export function ServicesViewer() {
                       }}
                       className={`sv-media-el${item.evidence.fit === "contain" ? " sv-media-el--contain" : ""}`}
                       muted
-                      autoPlay
+                      autoPlay={nearViewport}
                       loop
                       playsInline
-                      preload="metadata"
+                      preload="none"
                       poster={item.evidence.poster}
                       aria-label={item.evidence.alt}
                     >
-                      <source src={item.evidence.mp4} type="video/mp4" />
-                      {item.evidence.webm && (
-                        <source src={item.evidence.webm} type="video/webm" />
+                      {nearViewport && (
+                        <>
+                          <source src={item.evidence.mp4} type="video/mp4" />
+                          {item.evidence.webm && (
+                            <source src={item.evidence.webm} type="video/webm" />
+                          )}
+                        </>
                       )}
                     </video>
                   ) : item.evidence.kind === "slides" ? (

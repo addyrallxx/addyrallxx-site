@@ -10,10 +10,9 @@ type LenisInstance = InstanceType<LenisModule["default"]>;
 
 /**
  * Site-wide smooth scroll. Lenis drives native scroll; GSAP ScrollTrigger
- * is kept in sync so scroll-scrubbed choreography can attach triggers
- * without re-plumbing.
+ * observes the native scroll events Lenis dispatches.
  *
- * GSAP/Lenis/ScrollTrigger are loaded via `import()` inside this effect
+ * GSAP and Lenis are loaded via `import()` inside this effect
  * instead of top-level `import`, so they land in a chunk fetched after
  * mount rather than in the shared bundle every route pays for before first
  * paint.
@@ -29,16 +28,14 @@ export default function SmoothScroll() {
     const visibility = () => { if (document.hidden) gsap?.ticker.sleep(); else gsap?.ticker.wake(); };
     document.addEventListener("visibilitychange", visibility);
 
-    (async () => {
-      const [{ default: gsapMod }, { ScrollTrigger }, { default: Lenis }] = await Promise.all([
+    const start = async () => {
+      const [{ default: gsapMod }, { default: Lenis }] = await Promise.all([
         import("gsap"),
-        import("gsap/ScrollTrigger"),
         import("lenis"),
       ]);
       if (cancelled) return;
 
       gsap = gsapMod;
-      gsap.registerPlugin(ScrollTrigger);
 
       media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
@@ -47,7 +44,6 @@ export default function SmoothScroll() {
           wheelMultiplier: 0.9,
           touchMultiplier: 1.4,
         });
-        lenis.on("scroll", ScrollTrigger.update);
         const raf = (time: number) => { if (!document.hidden) lenis.raf(time * 1000); };
         gsapMod.ticker.add(raf);
         gsapMod.ticker.lagSmoothing(0);
@@ -60,10 +56,15 @@ export default function SmoothScroll() {
           lenis.destroy();
         };
       });
-    })();
+    };
+    // Keep Lenis initialization out of the first paint.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => { void start().catch(() => {}); });
+    });
 
     return () => {
       cancelled = true;
+      cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", visibility);
       media?.revert();
     };

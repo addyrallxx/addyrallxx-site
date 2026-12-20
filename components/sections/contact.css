@@ -15,7 +15,8 @@
     --accent: #DF855D;
     --accent-ink: #DF855D;
     --line: rgb(190 207 212 / .22);
-    scroll-margin-top: 84px;
+    scroll-margin-top: 96px;
+    padding-top: 96px;
     padding-bottom: max(96px, calc(72px + env(safe-area-inset-bottom)));
   }
 

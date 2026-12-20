@@ -1,7 +1,7 @@
 /* Styles for components/sections/other-things.tsx (Ash Form #18 palette). */
 @layer components {
-  .other-band { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 3vw, 48px); padding: 96px 0; }
-  .other-band > .t-display-l, .other-band h2 { font-size: clamp(48px, 7vw, 112px); }
+  .other-band { display: flex; align-items: center; justify-content: center; gap: clamp(12px, 3vw, 48px); padding: 96px clamp(16px, 3vw, 48px); max-width: 100%; overflow: hidden; }
+  .other-band > .t-display-l, .other-band h2 { font-size: clamp(44px, 5.5vw, 88px); }
   /* --k scales the 768px rotated three-card spread to fit narrower desktops. */
   .fan-composition { --k: 1; position: relative; flex: none; width: calc(768px * var(--k)); height: calc(360px * var(--k)); display: grid; place-items: center; }
   .card-fan { --p: 1; --cw: 232px; --ch: 304px; position: relative; width: var(--cw); height: var(--ch); transform: scale(var(--k)); }
@@ -35,7 +35,7 @@
     .fan-card:nth-child(3) { --x: 72px; --y: 14px; --r0: 2; --r1: 10; }
     .fan-card[data-front="true"] { z-index: 5; }
     .fan-card[data-front="true"] .fan-link { translate: 0 -18px; }
-    .fan-text strong { font-size: 16px; }
+    .fan-text strong { font-size: 16px; overflow-wrap: anywhere; }
     .fan-text span { font-size: 13px; -webkit-line-clamp: 3; }
     .fan-meta { padding: 10px 11px 12px; }
   }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { usePathname } from "next/navigation";
 import { TransitionLink as Link } from "@/components/page-transition";
 import { CHROME, NAV, SITE } from "@/lib/content";
+import { TransitionLink } from "@/components/page-transition";
 import "@/lib/scroll";
 import { Clocks } from "./clocks";
 import "./current-route.css";
@@ -50,6 +51,8 @@ export function Chrome() {
       const lenis = window.__lenis;
       const position = lenis?.animatedScroll ?? window.scrollY;
       const past = position >= heroHeight;
+      const hideOnPhone = window.innerWidth < 768 && position > 600;
+      if (bottom.current) bottom.current.dataset.hiddenPhone = String(hideOnPhone);
       if (Math.abs(position - previousScroll) > 1) {
         if (bottom.current && phone) bottom.current.dataset.scrollUp = String(position < previousScroll);
         previousScroll = position;
@@ -89,7 +92,7 @@ export function Chrome() {
       <header className="chrome-top">
         <div className="chrome-name"><Link href="/">{SITE.name}</Link></div>
         <nav className="chrome-nav" aria-label={CHROME.menu}>
-          {NAV.map((link) => <Link href={link.href} key={link.href} aria-current={current(link.href)}>{link.label}</Link>)}
+          {NAV.map((link) => <TransitionLink href={link.href} key={link.href} aria-current={current(link.href)}>{link.label}</TransitionLink>)}
           <button ref={menu} className="menu-button" type="button" onClick={open} aria-haspopup="dialog" aria-controls="phone-menu">{CHROME.menu}</button>
         </nav>
       </header>
@@ -101,7 +104,7 @@ export function Chrome() {
     {/* Native modal dialog supplies the focus trap, inert background and Escape handling. */}
     <dialog id="phone-menu" className="menu-sheet" ref={sheet} aria-label={CHROME.menu} onClose={restore} onCancel={close} onKeyDown={trapFocus} data-lenis-prevent>
       <div className="flex justify-end"><button type="button" onClick={close} autoFocus className="t-small">{CHROME.close}</button></div>
-      <nav>{NAV.map((link) => <Link href={link.href} key={link.href} onClick={close} className="t-display-l" aria-current={current(link.href)}>{link.label}</Link>)}</nav>
+      <nav>{NAV.map((link) => <TransitionLink href={link.href} key={link.href} onClick={close} className="t-display-l" aria-current={current(link.href)}>{link.label}</TransitionLink>)}</nav>
     </dialog>
   </>;
 }

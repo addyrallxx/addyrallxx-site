@@ -157,20 +157,40 @@ export function createWindowLayer(lowPower: boolean) {
   // Probe public/room/backdrop/; swap in all 5 layers only if the whole set is present.
   let disposed = false;
   const loadRealBackdrop = async (onReady?: () => void) => {
+    const loaded: THREE.Texture[] = [];
     try {
       const loader = new THREE.TextureLoader();
-      const load = (file: string, srgb: boolean) => loader.loadAsync(`${BACKDROP_DIR}/${file}`).then(t => {
+      // Decode the file blob directly so large images need no pixel readback from
+      // an HTML image element immediately before the GPU upload.
+      const bitmaps = typeof createImageBitmap === "function"
+        ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" })
+        : null;
+      const load = async (file: string, srgb: boolean) => {
+        const url = `${BACKDROP_DIR}/${file}`;
+        const bitmap = await bitmaps?.loadAsync(url);
+        const t = bitmap ? new THREE.Texture(bitmap) : await loader.loadAsync(url);
+        if (bitmap) {
+          t.flipY = false;
+          t.addEventListener("dispose", () => bitmap.close());
+        }
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        t.needsUpdate = true;
+        loaded.push(t);
         return t;
-      });
-      const [skyTex, farTex, nearTex, cityTex, maskTex] = await Promise.all([
+      };
+      const results = await Promise.allSettled([
         load("sky.webp", true),
         lowPower ? null : load("mountains-far.webp", true),
         lowPower ? null : load("mountains-near.webp", true),
         load("city.webp", true),
         lowPower ? null : load("city-windows-mask.webp", false),
       ]);
+      const [skyTex, farTex, nearTex, cityTex, maskTex] = results.map(result => result.status === "fulfilled" ? result.value : null);
+      if (results.some(result => result.status === "rejected") || !skyTex || !cityTex) {
+        loaded.forEach(texture => texture.dispose());
+        return;
+      }
       if (disposed) { [skyTex, farTex, nearTex, cityTex, maskTex].forEach(t => t?.dispose()); return; }
 
       // Depths proportional to 400, 250, 120, 60 m equivalents inside the camera far=40 frustum.
@@ -201,7 +221,7 @@ export function createWindowLayer(lowPower: boolean) {
       procedural.length = 0;
       usingReal = true;
       onReady?.();
-    } catch { /* stay on procedural fallback */ }
+    } catch { loaded.forEach(texture => texture.dispose()); }
   };
 
   let twinkle = 0;

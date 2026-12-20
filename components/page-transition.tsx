@@ -1,11 +1,10 @@
 "use client";
 
 /*
- * One-beat, interruptible route transition provider and TransitionLink.
+ * Interruptible route transition provider and TransitionLink: a charcoal sheet with a curved edge covers, names the destination over a copper thread, then lifts away while the new page settles; same-page anchors glide.
  * Rendered by app/layout.tsx around Chrome and route children.
- * Timeline (about 1 s): the outgoing page recedes (scale 1 to .975, dims) and a
- * viewport blur veil rises over 380 ms; the route swaps at 380 ms; the incoming
- * page rises from 24 px while the veil clears. No sheet, no letters, no wipes.
+ * Timeline (about 1.45 s): sheet covers in 600 ms (power3.inOut, top edge flattens), route swaps,
+ * sheet lifts away in 850 ms (expo.inOut, bottom edge curves) while the page settles from 40 px.
  * Reduced motion: 200 ms crossfade. Nav links prefetch their route on intent.
  */
 import {
@@ -28,9 +27,17 @@ import "./page-transition.css";
 
 const Navigation = createContext<((href: string) => void) | null>(null);
 
-// Seconds: outgoing recede and route swap, then the incoming settle. Total about 1.0 s.
-const COVER = 0.38;
-const SETTLE = 0.62;
+// Seconds: the sheet rises and covers, holds while the route swaps and the thread draws, then lifts away.
+// Total about 1.45 s: slow, blended, Apple-like (Adnan 2026-12-20). Vault: web-patterns T07 logo cover plus I01 curved seam.
+const COVER = 0.6;
+const SETTLE = 0.85;
+
+/** Human label for a destination path, shown on the sheet while the route swaps. */
+function labelFor(path: string): string {
+  if (path === "/school") return "School";
+  if (path === "/work" || path.startsWith("/work/")) return path === "/work" ? "Work" : path.split("/").pop()!.replace(/-/g, " ");
+  return "Home";
+}
 
 /** True for hrefs the transition owns (internal routes of this site). */
 function isInternalRoute(target: URL): boolean {
@@ -51,6 +58,8 @@ export function PageTransition({ children }: { children: ReactNode }) {
 
   const [scrollRequest, setScrollRequest] = useState(0);
   const veil = useRef<HTMLDivElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
+  const thread = useRef<HTMLSpanElement>(null);
   const content = useRef<HTMLDivElement>(null);
 
   const pending = useRef<{ path: string; hash: string; id: number } | null>(null);
@@ -70,7 +79,9 @@ export function PageTransition({ children }: { children: ReactNode }) {
     if (veil.current) {
       gsap.killTweensOf(veil.current);
       veil.current.hidden = true;
-      gsap.set(veil.current, { opacity: 0, clearProps: "willChange" });
+      gsap.set(veil.current, { clearProps: "transform,borderRadius,willChange" });
+      if (label.current) gsap.set(label.current, { clearProps: "transform,opacity" });
+      if (thread.current) gsap.set(thread.current, { clearProps: "transform" });
     }
     if (content.current) {
       gsap.killTweensOf(content.current);
@@ -184,11 +195,11 @@ export function PageTransition({ children }: { children: ReactNode }) {
       const targets = lines?.length ? lines : heading;
       if (targets) gsap.set(targets, { yPercent: 105 });
 
-      // Incoming page starts 24 px low and dim; the veil still holds the blur.
-      gsap.set(content.current, { scale: 1, y: 24, opacity: 0.4, willChange: "transform, opacity" });
+      // Incoming page waits under the sheet: 40 px low, slightly enlarged and dim, then settles as the sheet lifts.
+      gsap.set(content.current, { scale: 1.02, y: 40, opacity: 0.6, willChange: "transform, opacity" });
       if (veil.current) {
         veil.current.hidden = false;
-        gsap.set(veil.current, { opacity: 1, willChange: "opacity" });
+        gsap.set(veil.current, { yPercent: 0, willChange: "transform" });
       }
 
       // The cover beat always runs its full 380 ms before the incoming settle begins.
@@ -198,9 +209,12 @@ export function PageTransition({ children }: { children: ReactNode }) {
       document.documentElement.dataset.transition = "revealing";
       window.dispatchEvent(new Event("route:ready"));
 
-      timeline.to(content.current, { y: 0, opacity: 1, duration: SETTLE, ease: "expo.out" }, start);
+      timeline.to(content.current, { y: 0, scale: 1, opacity: 1, duration: SETTLE, ease: "expo.out" }, start + 0.12);
+      if (label.current) timeline.to(label.current, { yPercent: -110, opacity: 0, duration: 0.45, ease: "power3.in" }, start);
       if (veil.current) {
-        timeline.to(veil.current, { opacity: 0, duration: SETTLE * 0.9, ease: "power2.out" }, start);
+        // The sheet lifts past the new page; its bottom edge bends into a curve as it goes (I01 seam, inverted).
+        timeline.to(veil.current, { yPercent: -100, duration: SETTLE, ease: "expo.inOut" }, start);
+        timeline.fromTo(veil.current, { borderBottomLeftRadius: "0% 0vh", borderBottomRightRadius: "0% 0vh" }, { borderBottomLeftRadius: "50% 14vh", borderBottomRightRadius: "50% 14vh", duration: SETTLE * 0.7, ease: "power2.out" }, start);
       }
 
       timeline.call(
@@ -239,12 +253,21 @@ export function PageTransition({ children }: { children: ReactNode }) {
     };
   }, [pathname, scrollRequest, reset]);
 
-  /** Start or interrupt and retarget a route transition. */
+  /** Start or interrupt and retarget a route transition (exposed so chrome nav can use it). */
   const navigate = (href: string) => {
     const target = new URL(href, location.href);
     const id = ++navCounter.current;
 
-    // Same-page anchor or reduced-motion: 200 ms crossfade, no beat.
+    // Same-page anchor: a slow, eased glide to the section (no cover), Apple-like.
+    if (target.pathname === pathname && !reduced && target.hash && window.__lenis) {
+      const el = document.getElementById(decodeURIComponent(target.hash.slice(1)));
+      if (el) {
+        history.pushState(null, "", href);
+        window.__lenis.scrollTo(el, { offset: -96, duration: 1.6, easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) });
+        return;
+      }
+    }
+    // Reduced motion or missing refs: 200 ms crossfade, no beat.
     if (target.pathname === pathname || reduced || !veil.current || !content.current) {
       if (pending.current) reset();
       pending.current = { path: target.pathname, hash: target.hash, id };
@@ -269,15 +292,21 @@ export function PageTransition({ children }: { children: ReactNode }) {
     document.documentElement.dataset.transition = "covering";
 
     veil.current.hidden = false;
-    gsap.set(veil.current, { willChange: "opacity" });
+    if (label.current) label.current.textContent = labelFor(target.pathname);
+    gsap.set(veil.current, { yPercent: 100, borderTopLeftRadius: "50% 14vh", borderTopRightRadius: "50% 14vh", borderBottomLeftRadius: "0% 0vh", borderBottomRightRadius: "0% 0vh", willChange: "transform" });
+    if (label.current) gsap.set(label.current, { yPercent: 110, opacity: 1 });
+    if (thread.current) gsap.set(thread.current, { scaleX: 0 });
     gsap.set(content.current, { willChange: "transform, opacity" });
 
     const timeline = gsap.timeline();
     animation.current = timeline;
 
-    // Outgoing page recedes to .975 and dims while the blur veil rises.
-    timeline.to(content.current, { scale: 0.975, y: 0, opacity: 0.45, duration: COVER, ease: "power2.inOut" }, 0);
-    timeline.to(veil.current, { opacity: 1, duration: COVER, ease: "power2.inOut" }, 0);
+    // Outgoing page recedes (.97, lifts 30 px, dims) while the charcoal sheet rises with a curved leading edge that flattens as it covers.
+    timeline.to(content.current, { scale: 0.97, y: -30, opacity: 0.55, duration: COVER, ease: "power3.inOut" }, 0);
+    timeline.to(veil.current, { yPercent: 0, borderTopLeftRadius: "0% 0vh", borderTopRightRadius: "0% 0vh", duration: COVER, ease: "power3.inOut" }, 0);
+    // The destination name rises and a copper thread draws beneath it (H09 masked rise).
+    if (label.current) timeline.to(label.current, { yPercent: 0, duration: 0.55, ease: "expo.out" }, COVER * 0.55);
+    if (thread.current) timeline.to(thread.current, { scaleX: 1, duration: 0.7, ease: "power2.inOut" }, COVER * 0.6);
 
     timeline.call(
       () => {
@@ -300,7 +329,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
         {children}
         {pathname !== "/" && <SiteFooter standalone />}
       </div>
-      {!reduced && <div className="route-veil" ref={veil} hidden aria-hidden="true" />}
+      {!reduced && <div className="route-veil" ref={veil} hidden aria-hidden="true"><span className="route-sheet-mask"><span className="route-sheet-label" ref={label} /></span><span className="route-sheet-thread" ref={thread} /></div>}
     </Navigation.Provider>
   );
 }

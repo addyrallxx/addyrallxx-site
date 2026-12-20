@@ -19,6 +19,7 @@
     background: var(--sv-bg);
     color: var(--sv-ink);
     min-height: calc(100svh + var(--sv-pin-svh, 210svh));
+    scroll-margin-top: 96px;
   }
 
   .sv-stage {
@@ -27,7 +28,8 @@
     display: flex;
     align-items: center;
     min-height: 100svh;
-    padding-block: clamp(48px, 8svh, 96px);
+    padding-top: max(112px, clamp(48px, 8svh, 96px));
+    padding-bottom: clamp(48px, 8svh, 96px);
   }
 
   .sv-grid {
@@ -187,19 +189,31 @@
     aspect-ratio: 4 / 3;
     border-radius: 16px;
     overflow: hidden;
+    isolation: isolate;
+    clip-path: inset(0 round 16px);
+    contain: paint;
     background: var(--sv-surface);
   }
 
   .sv-layer {
     position: absolute;
     inset: 0;
+    border-radius: 16px;
     overflow: hidden;
     background: var(--sv-bg);
-    clip-path: inset(100% 0% 0% 0%);
+    clip-path: inset(100% 0% 0% 0% round 16px);
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .sv-layer.is-base,
+  .sv-layer.is-revealed {
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .sv-layer.is-base {
-    clip-path: inset(0% 0% 0% 0%);
+    clip-path: inset(0% 0% 0% 0% round 16px);
   }
 
   .sv-media-wrap {
@@ -220,7 +234,7 @@
   }
 
   .sv-section[data-manual="true"] .sv-layer.is-revealed {
-    clip-path: inset(0% 0% 0% 0%);
+    clip-path: inset(0% 0% 0% 0% round 16px);
   }
 
   .sv-section[data-manual="true"] .sv-media-wrap {
@@ -266,6 +280,7 @@
     object-fit: contain;
     object-position: center;
     opacity: 0;
+    visibility: hidden;
     transform: scale(1);
     transform-origin: center;
     transition: opacity 600ms var(--sv-ease);
@@ -282,11 +297,13 @@
 
   .sv-slide.is-active {
     opacity: 1;
+    visibility: visible;
     animation: sv-slide-zoom 3.6s ease-out forwards;
   }
 
   .sv-slide.is-prev {
     opacity: 0;
+    visibility: hidden;
     transform: scale(1.06);
   }
 
@@ -313,7 +330,8 @@
       position: static;
       display: block;
       min-height: 0;
-      padding-block: 64px;
+      padding-top: 96px;
+      padding-bottom: 64px;
     }
 
     .sv-grid {
@@ -372,11 +390,31 @@
       aspect-ratio: 4 / 3;
       border-radius: 16px;
       overflow: hidden;
+      isolation: isolate;
+      clip-path: inset(0 round 16px);
+      contain: paint;
       background: var(--sv-surface);
     }
 
     .sv-stack-cta {
       margin-top: 40px;
+    }
+  }
+
+  /* Phones (< 768px): disable slideshow cross-fade to prevent double exposure. */
+  @media (max-width: 767px) {
+    .sv-slide {
+      transition: none;
+    }
+
+    .sv-slide.is-prev {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .sv-slide.is-active {
+      animation: none;
+      transform: scale(1);
     }
   }
 
@@ -402,7 +440,7 @@
     }
 
     .sv-layer.is-revealed {
-      clip-path: inset(0% 0% 0% 0%);
+      clip-path: inset(0% 0% 0% 0% round 16px);
     }
 
     .sv-media-wrap {

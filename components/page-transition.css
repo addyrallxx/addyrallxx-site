@@ -14,17 +14,43 @@
     display: none;
   }
 
-  /* Viewport-locked blur veil: blurs the outgoing page and clears over the incoming settle, no full-document filter. */
+  /* The transition sheet: Ash Form charcoal with fine grain and a soft copper rim, a curved edge animated by GSAP. */
   .route-veil {
     position: fixed;
     inset: 0;
     z-index: 48;
     pointer-events: none;
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
-    background: rgb(36 35 41 / .08);
-    will-change: opacity;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(120% 80% at 50% 110%, rgb(223 133 93 / .10), transparent 60%),
+      linear-gradient(180deg, #24232A 0%, #1C1B21 100%);
+    box-shadow: 0 -1px 0 rgb(223 133 93 / .35) inset;
+    will-change: transform;
   }
+  .route-sheet-mask { display: block; overflow: hidden; padding: .06em 0 .14em; }
+  .route-sheet-label {
+    display: block;
+    font-family: var(--font-display);
+    font-size: clamp(44px, 7vw, 112px);
+    line-height: 1;
+    letter-spacing: -.03em;
+    color: #BECFD4;
+    text-transform: capitalize;
+  }
+  .route-sheet-thread {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + clamp(34px, 4.6vw, 72px));
+    width: min(42vw, 520px);
+    height: 1.5px;
+    margin-left: calc(min(42vw, 520px) / -2);
+    background: linear-gradient(90deg, transparent, #DF855D 18%, #DF855D 82%, transparent);
+    transform-origin: left center;
+  }
+
+  /* Programmatic focus after a transition (for screen readers) must not paint an outline. */
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 
   .route-heading-rise {
     overflow: hidden;

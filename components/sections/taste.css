@@ -7,7 +7,11 @@
 @layer components {
   .taste {
     position: relative;
-    scroll-margin-top: 84px;
+    scroll-margin-top: 96px;
+  }
+
+  .taste .section-heading {
+    line-height: 0.94;
   }
 
   .taste .section-line {
@@ -64,6 +68,12 @@
     border-top: 1px solid var(--line);
     padding-top: clamp(20px, 2.5vw, 36px);
     will-change: transform, opacity;
+  }
+
+  @media (max-width: 767px) {
+    .taste .section-body {
+      padding-inline: 20px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

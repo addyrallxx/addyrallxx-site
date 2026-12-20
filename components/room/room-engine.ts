@@ -209,7 +209,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   o.canvas.width = bufferW;
   o.canvas.height = bufferH;
   let renderer: THREE.WebGLRenderer | null = null;
+  const contextStart = performance.now();
   try { renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !o.lowPower, powerPreference: "high-performance" }); } catch { renderer = null; }
+  performance.measure("room:context", { start: contextStart });
   if (renderer) {
     // Baked room materials opt out of tone mapping (toneMapped=false); props and LEDs use ACES.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -509,7 +511,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       HS.forEach(place);
     }
     dirty = false;
+    const firstRender = started ? 0 : performance.now();
     renderer?.render(scene, camera);
+    if (firstRender) performance.measure("room:first-render", { start: firstRender });
     if (!started) { started = true; performance.mark("room:first-frame"); progress(1); emit("room:ready"); if (renderer) host.dataset.ready = "1"; }
   };
   const run = (now: number) => {
@@ -769,7 +773,6 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const install = (name: string, root: THREE.Object3D) => {
     root.name = name === "room" ? "room" : name;
     const ids = ROOM_HOTSPOTS.map(x => x.id as string);
-    const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
     root.traverse(n => {
       const id = ids.find(i => n.name === i || n.name === "obj_" + i);
       if (id) n.userData.hs = id;
@@ -784,7 +787,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
       const m = (n as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (m?.isMaterial) {
-        if (m.name.startsWith("Room baked")) { m.toneMapped = false; if (m.map) m.map.anisotropy = maxAniso; }
+        if (m.name.startsWith("Room baked")) {
+          m.toneMapped = false;
+          // Three clamps this during upload after the renderer has warmed up.
+          if (m.map) m.map.anisotropy = renderer ? 8 : 1;
+        }
         if (m.name.startsWith("screen_")) {
           m.userData.glb = true;
           // Meshopt pruning drops UVs when a screen has no baked texture. Restore its local XY projection.
@@ -858,7 +865,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
   }
   const names = ["room", "totaltex", "e92", "pc", "notebook", "deskkit", "lightbar"].filter(has);
-  const loads = names.map(name => fetch("/room/opt/" + name + ".glb")
+  const loads = names.map(name => fetch("/room/opt/" + name + ".glb", { priority: o.lowPower ? "low" : "auto" })
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));
   const backdrop = win.loadRealBackdrop(invalidate);
   for (const [index, name] of names.entries()) {
@@ -866,9 +873,14 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const bytes = await loads[index];
       if (!bytes) continue;
       await yieldFrame();
-      const g = await loader.parseAsync(bytes, "/room/opt/");
+      const parseStart = performance.now();
+      const parsing = loader.parseAsync(bytes, "/room/opt/");
+      performance.measure("room:gltf-submit", { start: parseStart });
+      const g = await parsing;
       await yieldFrame();
+      const installStart = performance.now();
       install(name, g.scene);
+      performance.measure("room:gltf-install", { start: installStart });
       progress(0.3 + 0.65 * (index + 1) / names.length);
     } catch { /* keep the greybox piece */ }
   }
@@ -878,30 +890,91 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   await yieldFrame();
   collect();
   await Promise.all([backdrop, applyScreens()]);
+  await yieldFrame();
+  resize();
   if (renderer) {
     const meshes: THREE.Object3D[] = [];
-    const textures = new Set<THREE.Texture>();
     scene.traverseVisible(object => {
       const { material } = object as THREE.Mesh;
       if (!material) return;
       meshes.push(object);
-      for (const mat of Array.isArray(material) ? material : [material]) {
-        for (const value of Object.values(mat)) if (value instanceof THREE.Texture && value.image) textures.add(value);
-      }
     });
     // Prepare small shader groups against the final lights, then upload textures separately.
     const batch = new THREE.Group();
-    for (let i = 0; i < meshes.length; i += 16) {
+    for (let i = 0; i < meshes.length; i += 8) {
       await yieldFrame();
-      batch.children = meshes.slice(i, i + 16);
-      await renderer.compileAsync(batch, camera, scene);
+      batch.children = meshes.slice(i, i + 8);
+      const start = performance.now();
+      const ready = renderer.compileAsync(batch, camera, scene);
+      performance.measure("room:shader-submit", { start });
+      await ready;
     }
-    for (const texture of textures) {
+    const textures = new Set(meshes.flatMap(object => {
+      const material = (object as THREE.Mesh).material;
+      return (Array.isArray(material) ? material : [material]).flatMap(materialTextures);
+    }));
+    let queriedAnisotropy = false;
+    // Query the anisotropy limit before the large backdrop strips queue GPU work.
+    const uploadOrder = [...textures].sort((a, b) => b.anisotropy - a.anisotropy);
+    for (const texture of uploadOrder) {
+      if (!texture.image) continue;
+      if (!queriedAnisotropy && texture.anisotropy > 1) {
+        queriedAnisotropy = true;
+        // A synchronous capability query can wait on earlier backdrop uploads.
+        // Let the GPU drain that work before Three queries the limit.
+        await waitForUploads(renderer.getContext(), yieldFrame);
+        const start = performance.now();
+        renderer.capabilities.getMaxAnisotropy();
+        performance.measure("room:anisotropy", { start });
+      }
+      // Decode image elements before uploading them. The bitmap carries
+      // orientation and alpha handling that GL would otherwise apply.
+      if (texture.image instanceof HTMLImageElement && typeof createImageBitmap === "function") {
+        try {
+          const bitmap = await createImageBitmap(texture.image, {
+            imageOrientation: texture.flipY ? "flipY" : "from-image",
+            premultiplyAlpha: texture.premultiplyAlpha ? "premultiply" : "none",
+            colorSpaceConversion: "none",
+          });
+          texture.image = bitmap;
+          texture.flipY = false;
+          texture.premultiplyAlpha = false;
+          texture.needsUpdate = true;
+          texture.addEventListener("dispose", () => bitmap.close());
+        } catch { /* Keep the source image when bitmap decoding fails. */ }
+      }
+      if (typeof ImageBitmap === "function" && texture.image instanceof ImageBitmap && texture.image.width * texture.image.height > 2_097_152) {
+        await uploadLargeTexture(renderer, texture, texture.image, yieldFrame);
+        continue;
+      }
       await yieldFrame();
+      const start = performance.now();
       renderer.initTexture(texture);
+      performance.measure("room:texture-upload", { start });
+    }
+
+    // Small hidden draws upload geometry and exercise the compiled programs before
+    // presenting the complete frame. Lights stay on their original camera layers.
+    const masks = meshes.map(mesh => mesh.layers.mask);
+    meshes.forEach(mesh => { mesh.layers.mask = 0; });
+    renderer.setScissor(0, 0, 1, 1);
+    renderer.setScissorTest(true);
+    try {
+      for (let i = 0; i < meshes.length; i += 8) {
+        await yieldFrame();
+        const end = Math.min(i + 8, meshes.length);
+        for (let j = i; j < end; j++) meshes[j].layers.mask = masks[j];
+        const start = performance.now();
+        renderer.render(scene, camera);
+        performance.measure("room:geometry-warmup", { start });
+        for (let j = i; j < end; j++) meshes[j].layers.mask = 0;
+      }
+    } finally {
+      renderer.setScissorTest(false);
+      meshes.forEach((mesh, i) => { mesh.layers.mask = masks[i]; });
     }
   }
-  resize();
+  await yieldFrame();
   ro.observe(host);
   prepared = true;
   visible = o.isVisible();
@@ -933,12 +1006,72 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   };
 }
 
+/** Wait across frames for queued uploads without blocking on a GPU readback. */
+async function waitForUploads(gl: WebGLRenderingContext | WebGL2RenderingContext, yieldFrame: () => Promise<void>) {
+  if (!("fenceSync" in gl)) return;
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) return;
+  gl.flush();
+  try {
+    const deadline = performance.now() + 2000;
+    do {
+      await yieldFrame();
+    } while (performance.now() < deadline && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED);
+  } finally {
+    gl.deleteSync(fence);
+  }
+}
+
+/** Allocate the full texture once and submit large images in smaller strips. */
+async function uploadLargeTexture(renderer: THREE.WebGLRenderer, texture: THREE.Texture, bitmap: ImageBitmap, yieldFrame: () => Promise<void>) {
+  const mipmaps = texture.generateMipmaps;
+  const strip = Math.max(1, Math.floor(1_048_576 / bitmap.width));
+  await yieldFrame();
+  texture.source.dataReady = false;
+  try {
+    renderer.initTexture(texture);
+    for (let y = 0; y < bitmap.height; y += strip) {
+      const height = Math.min(strip, bitmap.height - y);
+      const pixels = await createImageBitmap(bitmap, 0, y, bitmap.width, height);
+      const tile = new THREE.Texture(pixels);
+      try {
+        await yieldFrame();
+        texture.generateMipmaps = mipmaps && y + height === bitmap.height;
+        const start = performance.now();
+        renderer.copyTextureToTexture(tile, texture, null, new THREE.Vector2(0, y));
+        performance.measure("room:texture-upload", { start });
+      } finally {
+        pixels.close();
+      }
+    }
+  } catch {
+    // A failed crop leaves the renderer able to retry from the complete source.
+    texture.generateMipmaps = mipmaps;
+    texture.source.dataReady = true;
+    texture.needsUpdate = true;
+    renderer.initTexture(texture);
+  } finally {
+    texture.generateMipmaps = mipmaps;
+    texture.source.dataReady = true;
+  }
+}
+
+/** Find both standard material maps and textures used by custom shaders. */
+function materialTextures(mat: THREE.Material): THREE.Texture[] {
+  const values = Object.values(mat);
+  const uniforms = (mat as THREE.ShaderMaterial).uniforms;
+  if (uniforms) values.push(...Object.values(uniforms).map(uniform => uniform.value));
+  return values.filter((value): value is THREE.Texture => value instanceof THREE.Texture);
+}
+
 /** Free geometries, materials and textures under a node. */
 function disposeTree(root: THREE.Object3D) {
+  const textures = new Set<THREE.Texture>();
   root.traverse(n => {
     const m = n as THREE.Mesh;
     m.geometry?.dispose();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-    mats.forEach(x => { (x as THREE.MeshBasicMaterial).map?.dispose(); x.dispose(); });
+    mats.forEach(mat => { materialTextures(mat).forEach(texture => textures.add(texture)); mat.dispose(); });
   });
+  textures.forEach(texture => texture.dispose());
 }

@@ -4,18 +4,18 @@
 // React state changes only on user actions, never per frame.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ROOM } from "@/lib/content";
 import { ROOM_HOTSPOTS, type RoomHotspotId } from "@/lib/room/manifest";
 import type { RoomEngine } from "./room-engine";
 import { roomCard, roomLabel } from "./room-content";
-import { NotebookOverlay } from "./notebook-overlay";
+
 import "./room.css";
 
 type Lenis = { stop: () => void; start: () => void };
 const loadRoomOS = () => import("./os/room-os").then(module => ({ default: module.RoomOS }));
 const RoomOS = lazy(loadRoomOS);
+const NotebookOverlay = lazy(() => import("./notebook-overlay").then(module => ({ default: module.NotebookOverlay })));
 
 export function RoomScene({ children }: { children?: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -56,7 +56,6 @@ export function RoomScene({ children }: { children?: ReactNode }) {
 
   useEffect(() => {
     const el = wrap.current!, cv = canvas.current!;
-    gsap.registerPlugin(ScrollTrigger);
     let disposed = false;
     let trigger: ScrollTrigger | undefined;
     let visible = false, launched = false, posterDecoded = false, paint = 0, idle = 0, timer = 0;
@@ -71,7 +70,8 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     const launch = () => {
       if (disposed || launched || !visible || document.hidden) return;
       launched = true;
-      void import("./room-engine").then(async m => {
+      performance.mark("room:import");
+      void Promise.all([import("./room-engine"), import("gsap/ScrollTrigger"), import("gsap")]).then(async ([m, { ScrollTrigger }, { gsap }]) => {
         if (disposed) return;
         const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower,
           isVisible: () => visible && !disposed, onPick: id => activate(id) });
@@ -79,6 +79,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
         engine.current = eng;
         // Tilt toward the notebook and fade the UI through the first 0.8 viewport heights.
         const hero = el.closest("section") ?? el;
+        gsap.registerPlugin(ScrollTrigger);
         trigger = ScrollTrigger.create({
           trigger: hero, start: "top top", end: () => "+=" + innerHeight * 0.8, scrub: 0.6,
           onUpdate: self => { eng.setScroll(self.progress); el.style.setProperty("--room-fade", String(1 - Math.min(1, self.progress * 1.6))); },
@@ -87,11 +88,12 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     };
     // Let the browser paint the poster before scheduling any Three.js work.
     const schedule = () => {
+      // The opening loader is the buffer: the room loads underneath it while it plays (Adnan 2026-12-20).
       if (disposed || launched || !posterDecoded || !visible || document.hidden) return;
       cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
       paint = requestAnimationFrame(() => {
         paint = requestAnimationFrame(() => {
-          if (window.requestIdleCallback) idle = window.requestIdleCallback(launch, { timeout: 1500 });
+          if (window.requestIdleCallback) idle = window.requestIdleCallback(launch);
           else timer = window.setTimeout(launch, 0);
         });
       });
@@ -108,9 +110,11 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       schedule();
     });
     document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("intro:done", schedule);
     return () => {
       disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
       document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("intro:done", schedule);
       cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
       trigger?.kill(); engine.current?.dispose(); engine.current = null;
     };
@@ -165,7 +169,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     </aside>}
     {client && createPortal(<>
       {os && <Suspense fallback={null}><RoomOS open onClose={goHome} /></Suspense>}
-      <NotebookOverlay open={nb} onClose={goHome} />
+      {nb && <Suspense fallback={null}><NotebookOverlay open onClose={goHome} /></Suspense>}
     </>, document.body)}
   </div>;
 }
