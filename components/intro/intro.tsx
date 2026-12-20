@@ -6,7 +6,7 @@
  * subtle blue-hour dusk veil, mist type, frosted panels, and copper thread.
  * Public contract preserved: window.__introDone, window "intro:done" event,
  * documentElement.dataset.intro (running / exiting / done), sessionStorage "intro-seen",
- * waits for "room:ready" up to 4 s ceiling, hides room UI until exit, reduced-motion 200 ms fade.
+ * reveals the room poster or ready scene, hides room UI until exit, and keeps the reduced-motion fade.
  * Vault techniques: H08 short real-progress preloader + F01 frosted glass veil.
  */
 import { useEffect, useRef, useState } from "react";
@@ -22,13 +22,11 @@ declare global {
 
 const VB_W = 1000;
 const CY = 22;
-const OPAQUE_MS = 600;
 const REVEAL_S = 0.85;
 const REPEAT_REVEAL_S = 0.7;
 const FLOOR_MS = 950;
 const EXIT_AT_MS = 4000;
 const HARD_MS = 5400;
-const TRANSLUCENT_GROUND = "rgba(36, 35, 41, 0.56)";
 
 /** Preloader overlay with real room:progress copper thread and slow blended reveal. */
 export function Intro() {
@@ -71,9 +69,39 @@ export function Intro() {
     const start = last;
     let tl: gsap.core.Timeline | undefined;
     const timers: number[] = [];
+    const wordmark = badge.querySelector<HTMLCanvasElement>(".intro-wordmark")!;
+    const caption = badge.querySelector<HTMLCanvasElement>(".intro-sub")!;
+
+    /** Paint the decorative badge without competing with the room poster for LCP. */
+    const paintBadge = () => {
+      if (cancelled || seen || !badge.isConnected) return;
+      for (const [canvas, label] of [[wordmark, SITE.name], [caption, INTRO.label]] as const) {
+        const { clientWidth: width, clientHeight: height } = canvas;
+        if (!width || !height) continue;
+        const style = getComputedStyle(canvas), dpr = Math.min(devicePixelRatio, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        const context = canvas.getContext("2d");
+        if (!context) continue;
+        context.scale(dpr, dpr);
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        context.fontStretch = canvas === wordmark ? "expanded" : "normal";
+        context.letterSpacing = style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
+        context.fillStyle = style.color;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(label.toUpperCase(), width / 2, height / 2, width);
+      }
+    };
+    const badgeResize = new ResizeObserver(paintBadge);
+    if (!seen) {
+      badgeResize.observe(badge);
+      void document.fonts.ready.then(paintBadge);
+    }
 
     /** Announce intro completion once, update data-intro, and unmount. */
     const done = () => {
+      badgeResize.disconnect();
       gsap.ticker.remove(tick);
       tl?.kill();
       try {
@@ -185,17 +213,15 @@ export function Intro() {
       timers.push(window.setTimeout(done, 500));
     } else {
       root.dataset.intro = "running";
-      // Soften from deeper charcoal to translucent frosted veil after 600 ms.
-      timers.push(
-        window.setTimeout(() => {
-          gsap.to([t, b], {
-            backgroundColor: TRANSLUCENT_GROUND,
-            duration: 0.35,
-            ease: "power2.out",
-          });
-          el.style.pointerEvents = "none";
-        }, OPAQUE_MS),
-      );
+      // Keep the room visible through the veil while its live scene starts independently.
+      const poster = document.querySelector<HTMLImageElement>(".room-poster");
+      const onPoster = () => {
+        timers.push(window.setTimeout(exit, Math.max(0, (seen ? 360 : 1050) - (performance.now() - start))));
+      };
+      if (poster) {
+        if (poster.complete && poster.naturalWidth) onPoster();
+        else void poster.decode().then(() => { if (!cancelled) onPoster(); }, () => {});
+      } else onPoster();
       window.addEventListener("room:progress", onProgress);
       window.addEventListener("room:ready", onReady);
       void document.fonts.ready.then(() => {
@@ -222,6 +248,7 @@ export function Intro() {
 
     return () => {
       cancelled = true;
+      badgeResize.disconnect();
       gsap.ticker.remove(tick);
       timers.forEach(clearTimeout);
       tl?.kill();
@@ -279,8 +306,8 @@ export function Intro() {
         <circle ref={needle} className="intro-needle" cx="0" cy={CY} r="3" />
       </svg>
       <div className="intro-card" ref={card}>
-        <span className="intro-wordmark">{SITE.name}</span>
-        <span className="intro-sub">{INTRO.label}</span>
+        <canvas className="intro-wordmark" />
+        <canvas className="intro-sub" />
       </div>
     </div>
   );

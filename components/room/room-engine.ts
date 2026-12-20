@@ -4,16 +4,22 @@
 import * as THREE from "three";
 import { gsap } from "gsap";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { ROOM } from "@/lib/content";
 import { ROOM_CAMERAS, ROOM_HOTSPOTS, type RoomCamera, type RoomHotspotId, type Vec3 } from "@/lib/room/manifest";
 import { buildE92, buildLights, buildNotebook, buildPc, buildShell, buildTotaltex, PAL } from "./greybox";
 import { createWindowLayer } from "./window-layer";
 
+let decodingRooms = 0;
+const { useWorkers: setMeshoptWorkerCount } = MeshoptDecoder;
+
 export type EngineOpts = {
   canvas: HTMLCanvasElement;
   hotspots: Map<string, HTMLElement>;
-  /** One still frame, no loop (reduced motion, save-data). */
+  /** One still frame unless the user interacts (reduced motion). */
   staticMode: boolean;
+  lowPower: boolean;
+  isVisible: () => boolean;
   onPick: (id: RoomHotspotId) => void;
 };
 export type RoomEngine = {
@@ -190,11 +196,20 @@ function setScreenImage(mat: THREE.MeshBasicMaterial, t: THREE.Texture) {
 
 /** Create the engine. Never throws: without WebGL it still projects hotspots over a flat ground. */
 export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
+  // Break setup into tasks, yielding a paint between stages on a visible tab.
+  const yieldFrame = () => new Promise<void>(resolve => {
+    if (document.hidden) window.setTimeout(resolve, 0);
+    else requestAnimationFrame(() => window.setTimeout(resolve, 0));
+  });
   performance.mark("room:engine-start");
   progress(0.05);
   const host = o.canvas.parentElement!;
+  // Start at the host's CSS size to avoid resizing a freshly created WebGL drawing buffer twice.
+  let bufferW = Math.max(1, host.clientWidth), bufferH = Math.max(1, host.clientHeight), bufferDpr = 1;
+  o.canvas.width = bufferW;
+  o.canvas.height = bufferH;
   let renderer: THREE.WebGLRenderer | null = null;
-  try { renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" }); } catch { renderer = null; }
+  try { renderer = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: !o.lowPower, powerPreference: "high-performance" }); } catch { renderer = null; }
   if (renderer) {
     // Baked room materials opt out of tone mapping (toneMapped=false); props and LEDs use ACES.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -210,8 +225,10 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   // Which optional GLBs exist (public/room/available.json), so a missing file never hits the network as a 404.
   const avail: string[] = await fetch("/room/available.json").then(r => (r.ok ? r.json() : [])).catch(() => []);
   const has = (n: string) => avail.includes(n);
+  await yieldFrame();
   const lights = buildLights();
-  const win = createWindowLayer();
+  const win = createWindowLayer(o.lowPower);
+  await yieldFrame();
   let shell: THREE.Object3D | null = has("room") ? null : buildShell();
   const pieces: Record<string, THREE.Object3D | undefined> = { e92: buildE92(), pc: buildPc(), notebook: buildNotebook(), totaltex: has("totaltex") ? undefined : buildTotaltex() };
   let shelfTop = 1.965, shelfLowerTop = 1.565, deskTop = 0.743;
@@ -221,7 +238,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   progress(0.3);
 
   // Night-work lighting (backlog 18): neutral white light bar light + faint additive pool on the mat. Both eased in on wake.
-  let wake = o.staticMode ? 1 : 0;
+  let wake = o.staticMode || o.lowPower ? 1 : 0;
   const barSpot = new THREE.SpotLight(0xf4f7fa, 0, 1.4, 0.75, 1, 2);
   barSpot.name = "lightbar_spot";
   const poolMat = new THREE.MeshBasicMaterial({ map: radialTex(), color: 0xf4f7fa, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
@@ -279,16 +296,16 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (m.name.startsWith("screen_")) { m.toneMapped = false; screenMats.set(m.name, m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial); }
     });
   };
-  collect();
 
   // Monitor screen: Meridian readout on a canvas, one value changes every 6 to 9 s.
   const mc = document.createElement("canvas");
-  mc.width = 2048; mc.height = 860; // 2x backing store so the Meridian UI stays crisp
+  const monitorScale = o.lowPower ? 1 : 2;
+  mc.width = 1024 * monitorScale; mc.height = 430 * monitorScale;
   const mx = mc.getContext("2d")!;
   const vals = [412, 87, 236, 905];
   let hot = -1;
   const drawMonitor = () => {
-    mx.setTransform(2, 0, 0, 2, 0, 0);
+    mx.setTransform(monitorScale, 0, 0, monitorScale, 0, 0);
     mx.fillStyle = "#000"; mx.fillRect(0, 0, 1024, 430); // OLED: true black, unlit pixels
     mx.lineWidth = 7; mx.strokeStyle = "#DF855D"; mx.beginPath(); mx.arc(160, 215, 84, 0.3, 5.6); mx.stroke();
     mx.lineWidth = 2; mx.strokeStyle = "rgba(190,207,212,0.5)"; mx.beginPath(); mx.arc(160, 215, 112, 0, 6.3); mx.stroke();
@@ -326,8 +343,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const pcScreenTex = new THREE.CanvasTexture(pcC);
   pcScreenTex.colorSpace = THREE.SRGBColorSpace;
 
-  /** Attach the canvases and images to the named screen materials (also runs after a GLB swap). */
-  const applyScreens = () => {
+  /** Attach the canvases and images to the named screen materials before revealing the room. */
+  const applyScreens = async () => {
     const mon = screenMats.get("screen_monitor");
     if (mon) { mon.map = monitorTex; mon.color.setScalar(wake); (mon as THREE.MeshStandardMaterial).emissive?.set(0x000000); mon.toneMapped = false; mon.needsUpdate = true; }
     const pcM = screenMats.get("screen_pc");
@@ -344,9 +361,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     }
     const loader = new THREE.TextureLoader();
     const imgs: [string, string][] = [["screen_phone", "/handled/handled-home.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"], ["screen_puzzled", "/puzzled/poster.webp"]];
-    imgs.forEach(([name, url]) => { const m = screenMats.get(name); if (m) loader.load(url, t => { setScreenImage(m as THREE.MeshBasicMaterial, t); invalidate(); }); });
+    await Promise.allSettled(imgs.map(async ([name, url]) => {
+      const material = screenMats.get(name);
+      if (material) setScreenImage(material as THREE.MeshBasicMaterial, await loader.loadAsync(url));
+    }));
   };
-  applyScreens();
 
   // Camera rig.
   const phoneMode = () => W < 720;
@@ -404,7 +423,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   // Parallax and scroll state.
   const pt = { x: 0, y: 0 }, par = { x: 0, y: 0 };
   let scroll = 0;
-  let visible = true;
+  let visible = o.isVisible();
   const apply = () => {
     const amt = focusId ? 0.25 : 1;
     const px = rig.px + par.x * 0.07 * amt, py = rig.py + par.y * 0.03 * amt - scroll * 0.1;
@@ -429,6 +448,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const idle = (dt: number) => {
     t += dt;
     if (wake < 1 && document.documentElement.dataset.intro !== "running") { wake = Math.min(1, wake + dt / 2); setWake(wake * wake); }
+    win.update(dt, t, par.x, par.y);
+    if (o.lowPower) return;
     for (let i = 0; i < fans.length; i++) {
       const f = fans[i];
       if (f.axis === "y") f.obj.rotation.y -= dt * 0.35 * Math.PI * 2;
@@ -450,7 +471,6 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const tg = tags[i];
       tg.obj.rotation.z = tg.baseZ + Math.sin(t * TAG_OMEGA + tg.phase) * TAG_AMP;
     }
-    win.update(dt, t, par.x, par.y);
     monTimer -= dt;
     if (monTimer <= 0) {
       monTimer = 6 + Math.random() * 3;
@@ -466,40 +486,53 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const resize = () => {
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
     camera.aspect = W / H;
-    renderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, W < 720 ? 1.25 : 1.5));
-    renderer?.setSize(W, H, false);
+    camera.updateProjectionMatrix();
+    const dpr = Math.min(window.devicePixelRatio || 1, o.lowPower || W < 720 ? 1 : 1.5);
+    if (renderer && (W !== bufferW || H !== bufferH || dpr !== bufferDpr)) {
+      renderer.setDrawingBufferSize(W, H, dpr);
+      bufferW = W; bufferH = H; bufferDpr = dpr;
+    }
     if (!focusId) { gsap.killTweensOf(rig); Object.assign(rig, toRig(homeCam())); }
     else { gsap.killTweensOf(rig); Object.assign(rig, toRig(camFor(focusId))); }
     apply(); invalidate();
   };
 
   // Render loop (live) or single frames (static).
-  let raf = 0, last = 0, started = false, disposed = false, pending = 0;
+  let raf = 0, last = 0, started = false, disposed = false, pending = 0, dirty = true, prepared = false;
+  let hotspotFrames = HS.length;
   const draw = () => {
-    apply();
-    for (let i = 0; i < HS.length; i++) { if (!HS[i].el) continue; if (!started || !renderer || o.staticMode) testOcc(HS[i]); }
-    if (started && renderer && !o.staticMode) testOcc(HS[rr++ % HS.length]);
-    HS.forEach(place);
+    if (dirty) { apply(); hotspotFrames = HS.length; }
+    if (hotspotFrames) {
+      hotspotFrames--;
+      if (started && renderer && !o.staticMode) testOcc(HS[rr++ % HS.length]);
+      else HS.forEach(hotspot => { if (hotspot.el) testOcc(hotspot); });
+      HS.forEach(place);
+    }
+    dirty = false;
     renderer?.render(scene, camera);
-    if (!started) { started = true; performance.mark("room:first-frame"); progress(1); emit("room:ready"); host.dataset.ready = "1"; }
+    if (!started) { started = true; performance.mark("room:first-frame"); progress(1); emit("room:ready"); if (renderer) host.dataset.ready = "1"; }
   };
   const run = (now: number) => {
     raf = 0;
-    if (disposed || !live || !visible || document.hidden) return;
+    if (disposed || !live || !visible || !o.isVisible() || document.hidden) return;
+    if (last && now - last < 1000 / 60 - .6) { raf = requestAnimationFrame(run); return; }
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     const k = 1 - Math.exp(-dt / 0.12);
-    par.x += (pt.x - par.x) * k; par.y += (pt.y - par.y) * k;
+    const moving = Math.abs(pt.x - par.x) + Math.abs(pt.y - par.y) > .002;
+    if (moving) { par.x += (pt.x - par.x) * k; par.y += (pt.y - par.y) * k; dirty = true; }
     idle(dt);
     draw();
-    raf = requestAnimationFrame(run);
+    if (!o.lowPower || moving || hotspotFrames) raf = requestAnimationFrame(run);
   };
   if (process.env.NODE_ENV !== "production") (window as unknown as { __room?: object }).__room = { scene, camera, THREE };
   const live = !!renderer && !o.staticMode;
-  const sync = () => { if (live && visible && !document.hidden && !raf && !disposed) { last = 0; raf = requestAnimationFrame(run); } };
+  const sync = () => { if (prepared && live && visible && !document.hidden && !raf && !disposed) { last = 0; raf = requestAnimationFrame(run); } };
   /** Static mode (and no-WebGL): draw one frame when something changed. */
   function invalidate() {
-    if (live || pending || disposed) return;
+    dirty = true;
+    if (live) { sync(); return; }
+    if (!prepared || pending || disposed || !o.isVisible() || document.hidden) return;
     pending = requestAnimationFrame(() => { pending = 0; draw(); });
   }
 
@@ -558,8 +591,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     const id = pick(e);
     if (id) o.onPick(id);
   };
-  const onWinMove = (e: PointerEvent) => { pt.x = (e.clientX / innerWidth) * 2 - 1; pt.y = -((e.clientY / innerHeight) * 2 - 1); };
-  const onVis = () => sync();
+  const onWinMove = (e: PointerEvent) => {
+    if (!o.isVisible() || document.hidden) return;
+    pt.x = (e.clientX / innerWidth) * 2 - 1; pt.y = -((e.clientY / innerHeight) * 2 - 1); sync();
+  };
+  const onVis = () => { if (live) sync(); else invalidate(); };
   o.canvas.addEventListener("pointermove", onMove);
   o.canvas.addEventListener("pointerdown", onDown);
   o.canvas.addEventListener("pointerup", onUp);
@@ -567,7 +603,6 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   if (!o.staticMode) window.addEventListener("pointermove", onWinMove, { passive: true });
   document.addEventListener("visibilitychange", onVis);
   const ro = new ResizeObserver(resize);
-  ro.observe(host);
 
   // Place shelf and desk props per backlog 1, 2, 10 (desk cone & thread removed).
   const box = new THREE.Box3();
@@ -750,7 +785,22 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const m = (n as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (m?.isMaterial) {
         if (m.name.startsWith("Room baked")) { m.toneMapped = false; if (m.map) m.map.anisotropy = maxAniso; }
-        if (m.name.startsWith("screen_")) m.userData.glb = true;
+        if (m.name.startsWith("screen_")) {
+          m.userData.glb = true;
+          // Meshopt pruning drops UVs when a screen has no baked texture. Restore its local XY projection.
+          const geometry = (n as THREE.Mesh).geometry;
+          if (geometry && !geometry.hasAttribute("uv")) {
+            const position = geometry.getAttribute("position");
+            geometry.computeBoundingBox();
+            const { min, max } = geometry.boundingBox!;
+            const uv = new Float32Array(position.count * 2);
+            for (let i = 0; i < position.count; i++) {
+              uv[i * 2] = (position.getX(i) - min.x) / (max.x - min.x || 1);
+              uv[i * 2 + 1] = (position.getY(i) - min.y) / (max.y - min.y || 1);
+            }
+            geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+          }
+        }
       }
     });
     if (name === "room") {
@@ -799,36 +849,70 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       pieces[name] = root;
     }
     scene.add(root);
-    layout(); collect(); applyScreens(); invalidate();
     performance.mark("room:installed-" + name);
   };
 
-  // Load every listed GLB; the first frame waits for the GLB until 3.8 s after navigation start so the room never pops from greybox to baked.
-  const loader = new GLTFLoader();
+  // Fetch in parallel, then parse and install one asset per yield to keep the poster responsive.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  if (decodingRooms++ === 0 && MeshoptDecoder.supported) {
+    try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
+  }
   const names = ["room", "totaltex", "e92", "pc", "notebook", "deskkit", "lightbar"].filter(has);
-  const part: Record<string, number> = {};
-  const loads = names.map(async name => {
+  const loads = names.map(name => fetch("/room/opt/" + name + ".glb")
+    .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));
+  const backdrop = win.loadRealBackdrop(invalidate);
+  for (const [index, name] of names.entries()) {
     try {
-      const g = await loader.loadAsync("/room/" + name + ".glb", ev => { part[name] = ev.total ? ev.loaded / ev.total : 0.5; progress(0.3 + 0.65 * (Object.values(part).reduce((a, b) => a + b, 0) / names.length)); });
-      if (!disposed) install(name, g.scene);
+      const bytes = await loads[index];
+      if (!bytes) continue;
+      await yieldFrame();
+      const g = await loader.parseAsync(bytes, "/room/opt/");
+      await yieldFrame();
+      install(name, g.scene);
+      progress(0.3 + 0.65 * (index + 1) / names.length);
     } catch { /* keep the greybox piece */ }
-  });
-  layout(); collect(); applyScreens();
-  void win.loadRealBackdrop(invalidate);
-  let timer = 0;
-  await Promise.race([Promise.all(loads), new Promise<void>(r => { timer = window.setTimeout(r, Math.max(300, 3800 - performance.now())); })]);
-  clearTimeout(timer);
-  if (!shell) { shell = buildShell(); scene.add(shell); layout(); collect(); applyScreens(); }
-  if (!pieces.totaltex && has("totaltex") === false) layout();
+  }
+  if (--decodingRooms === 0 && MeshoptDecoder.supported) setMeshoptWorkerCount(0);
+  if (!shell) { shell = buildShell(); scene.add(shell); }
+  layout();
+  await yieldFrame();
+  collect();
+  await Promise.all([backdrop, applyScreens()]);
+  if (renderer) {
+    const meshes: THREE.Object3D[] = [];
+    const textures = new Set<THREE.Texture>();
+    scene.traverseVisible(object => {
+      const { material } = object as THREE.Mesh;
+      if (!material) return;
+      meshes.push(object);
+      for (const mat of Array.isArray(material) ? material : [material]) {
+        for (const value of Object.values(mat)) if (value instanceof THREE.Texture && value.image) textures.add(value);
+      }
+    });
+    // Prepare small shader groups against the final lights, then upload textures separately.
+    const batch = new THREE.Group();
+    for (let i = 0; i < meshes.length; i += 16) {
+      await yieldFrame();
+      batch.children = meshes.slice(i, i + 16);
+      await renderer.compileAsync(batch, camera, scene);
+    }
+    for (const texture of textures) {
+      await yieldFrame();
+      renderer.initTexture(texture);
+    }
+  }
   resize();
-  if (!live) { draw(); } else sync();
+  ro.observe(host);
+  prepared = true;
+  visible = o.isVisible();
+  if (!live && visible && !document.hidden) { draw(); } else sync();
 
   return {
     live,
     frame: () => frame,
     flyTo, panTo,
     setScroll: s => { scroll = s; invalidate(); },
-    setVisible: v => { visible = v; sync(); },
+    setVisible: v => { visible = v; if (v && !live) invalidate(); sync(); },
     dispose: () => {
       disposed = true;
       cancelAnimationFrame(raf); cancelAnimationFrame(pending);

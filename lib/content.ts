@@ -284,9 +284,9 @@ export const WORK: Project[] = [
     link: { label: "Open FitTrack", href: "https://addyrallxx.github.io/fittrack/fittrack.html" },
     images: [
       { src: "/fittrack/fittrack-home-v2.webp", alt: "FitTrack home screen", width: 1290, height: 2796 },
-      { src: "/fittrack/fittrack-home-dashboard.png", alt: "FitTrack home dashboard", width: 780, height: 1688 },
-      { src: "/fittrack/fittrack-workout-session.png", alt: "A FitTrack workout session", width: 780, height: 1688 },
-      { src: "/fittrack/fittrack-progress-weight-trend.png", alt: "FitTrack weight trend chart", width: 780, height: 1688 },
+      { src: "/fittrack/fittrack-home-dashboard.webp", alt: "FitTrack home dashboard", width: 780, height: 1688 },
+      { src: "/fittrack/fittrack-workout-session.webp", alt: "A FitTrack workout session", width: 780, height: 1688 },
+      { src: "/fittrack/fittrack-progress-weight-trend.webp", alt: "FitTrack weight trend chart", width: 780, height: 1688 },
     ],
   },
 ];

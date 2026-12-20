@@ -381,6 +381,14 @@
     object-fit: cover;
   }
 
+  .wc-handled-phone-media {
+    position: absolute;
+    inset: 8px 0 0;
+    filter: brightness(1.15);
+  }
+
+  .wc-handled-phone-media .wc-phone-video { object-position: center top; }
+
   /* Crop baked top grey band (y=0..22 of 1080x2090 in fittrack-device.mp4/.webp); keep native sharpness. */
   .wc-media-dual .wc-phone-video {
     object-fit: cover;

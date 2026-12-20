@@ -46,10 +46,11 @@ export function Tools() {
     gsap.registerPlugin(ScrollTrigger);
     const panel = list.current!, media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
-      let lastWidth = 100;
+      let lastWidth = 100, visible = false;
       const widthTo = gsap.quickTo(panel, "--row-wdth", { duration: .4, ease: "power2.out", onComplete: () => { if (lastWidth === 100) delete panel.dataset.breathing; } });
       const settle = gsap.delayedCall(.12, () => { lastWidth = 100; widthTo(100); }).pause();
       ScrollTrigger.create({ trigger: panel, start: "top bottom", end: "bottom top", onUpdate: self => {
+        if (!visible || document.hidden) return;
         const width = 100 + Math.min(Math.abs(self.getVelocity()) * .02, 18);
         settle.restart(true);
         if (Math.abs(width - lastWidth) < .2) return;
@@ -58,8 +59,14 @@ export function Tools() {
       panel.querySelectorAll<HTMLElement>(".skill-group").forEach(group => {
         gsap.fromTo(group.querySelectorAll(".skill-ink"), { y: 14 }, { y: 0, duration: .7, stagger: .04, ease: "expo.out", scrollTrigger: { trigger: group, start: "top 90%", once: true } });
       });
-      const observer = new IntersectionObserver(([entry]) => { panel.dataset.visible = String(entry.isIntersecting); });
-      const sync = () => { panel.dataset.paused = String(document.hidden); };
+      const sync = () => {
+        const paused = !visible || document.hidden;
+        panel.dataset.visible = String(visible);
+        panel.dataset.paused = String(paused);
+        if (paused) { settle.pause(); widthTo.tween.pause(); }
+        else if (lastWidth !== 100) settle.restart(true);
+      };
+      const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
       observer.observe(panel); sync(); document.addEventListener("visibilitychange", sync);
       return () => { settle.kill(); observer.disconnect(); document.removeEventListener("visibilitychange", sync); delete panel.dataset.visible; delete panel.dataset.paused; delete panel.dataset.breathing; };
 

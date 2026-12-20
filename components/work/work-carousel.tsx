@@ -15,6 +15,7 @@ import { ScrollVideo } from "@/components/ui/scroll-video";
 import { usePrefersReducedMotion } from "@/components/ui/use-reduced-motion";
 import { WORK, WORK_LABEL, type Project } from "@/lib/content";
 import { WORK_MEDIA, type WorkMedia } from "@/lib/work-media";
+import handledProduct from "./handled-product.webp";
 import "./work-carousel.css";
 
 const SETTLE = 55;
@@ -24,8 +25,11 @@ const COUNT = WORK.length;
 const TOTAL = (COUNT - 1) * BEAT + SETTLE;
 
 // Window starts at 36% x 18% centred at 50% x, 62% y and expands to full stage.
-const WINDOW_START = "inset(53% 32% 29% 32%)";
-const WINDOW_END = "inset(0% 0% 0% 0%)";
+const WINDOW_START = "inset(53% 32% 29% 32% round 16px)";
+const WINDOW_END = "inset(0% 0% 0% 0% round 16px)";
+// Solve the eased transition for 55% width, starting from a 36% wide window.
+let revealStart = 0;
+while (.36 + .64 * easeWindow(revealStart) < .55) revealStart += .01;
 const PLAY_COVERAGE = 0.85;
 const JUMP_DURATION_S = 0.68;
 const LIVE_WIDTH = 1600;
@@ -162,7 +166,9 @@ function VideoLayer({
     el.defaultMuted = true;
     el.playsInline = true;
     if (!preload) {
+      if (loadedKeyRef.current) el.load();
       loadedKeyRef.current = "";
+      offsetKeyRef.current = "";
       return;
     }
     if (loadedKeyRef.current !== srcKey && el.paused) {
@@ -227,11 +233,14 @@ function VideoLayer({
       });
     };
 
-    if (el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) start();
-    else el.addEventListener("canplay", start, { once: true });
+    // play() starts fetching even with preload="none". Wait for metadata only when a seek depends on it.
+    if (startAtHalf && el.readyState < HTMLMediaElement.HAVE_METADATA) {
+      el.addEventListener("loadedmetadata", offset, { once: true });
+    }
+    start();
     return () => {
       cancelled = true;
-      el.removeEventListener("canplay", start);
+      el.removeEventListener("loadedmetadata", offset);
       if (frameCb && "cancelVideoFrameCallback" in el) el.cancelVideoFrameCallback(frameCb);
     };
   }, [playing, preload, srcKey, reduced, startAtHalf]);
@@ -246,16 +255,16 @@ function VideoLayer({
         playsInline
         loop
         controls={reduced}
-        preload={preload ? "auto" : "none"}
-        poster={poster}
+        preload="none"
         aria-label={label}
       >
-        {preload && mp4 && <source src={mp4} type="video/mp4" />}
         {preload && webm && <source src={webm} type="video/webm" />}
+        {preload && mp4 && <source src={mp4} type="video/mp4" />}
       </video>
       {/* Poster overlay: stays until the first frame is confirmed, then crossfades out (180 ms). */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={`${className} wc-vposter`} src={poster} alt="" aria-hidden="true" data-hidden={ready || reduced ? "true" : "false"} />
+      <Image className={`${className} wc-vposter`} src={poster} alt="" fill
+        sizes={slot === "main" ? "(max-width: 767px) 96vw, 920px" : "(max-width: 767px) 33vw, 260px"}
+        quality={90} data-hidden={ready ? "true" : "false"} />
     </>
   );
 }
@@ -508,7 +517,7 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, preloa
 
   let inner: React.ReactNode;
 
-  if (item.slug === "puzzled" && media.mp4) {
+  if (item.slug === "puzzled" && media.mp4 && preload) {
     inner = <ScrollVideo mp4={media.mp4} webm={media.webm} poster={media.poster} label={displayName} />;
   } else if (media.kind === "live" && media.src) {
     inner = (
@@ -538,13 +547,13 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, preloa
         reduced={reduced}
       />
     );
-  } else if (media.mp4 || media.webm) {
+  } else if (item.slug !== "puzzled" && (media.mp4 || media.webm)) {
     inner = (
       <VideoLayer
         slot="main"
-        mp4={media.mp4}
-        webm={media.webm}
-        poster={media.poster}
+        mp4={item.slug === "handled" && media.mp4 ? `${media.mp4}#t=19` : media.mp4}
+        webm={item.slug === "handled" && media.webm ? `${media.webm}#t=19` : media.webm}
+        poster={item.slug === "handled" ? handledProduct.src : media.poster}
         label={displayName}
         reduced={reduced}
         preload={preload}
@@ -576,6 +585,7 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, preloa
         <div className="wc-phone-frame wc-phone-side">
           <div className="wc-phone-bezel">
             <div className="wc-phone-screen">
+              <div className="wc-handled-phone-media">
               <VideoLayer
                 slot="phone"
                 mp4={media.phone.mp4}
@@ -589,6 +599,7 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, preloa
                 registerVideo={registerVideo}
                 index={index}
               />
+              </div>
               <span className="wc-phone-camera" aria-hidden="true" />
               <span className="wc-phone-glare" aria-hidden="true" />
             </div>
@@ -624,6 +635,8 @@ export function WorkCarousel() {
   const reduced = usePrefersReducedMotion();
   const isPhone = useIsPhone();
   const [active, setActive] = useState(0);
+  const [near, setNear] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [playing, setPlaying] = useState(-1);
   const [reloadKeys, setReloadKeys] = useState<Record<number, number>>({});
 
@@ -663,7 +676,20 @@ export function WorkCarousel() {
     }
   }, []);
 
+  // Defer scroll choreography and source attachment until Work enters the viewport.
   useEffect(() => {
+    const root = rootRef.current!;
+    const observer = new IntersectionObserver(([entry]) => {
+      const inView = entry.intersectionRatio >= .001;
+      if (inView) setArmed(true);
+      setNear(inView);
+    }, { threshold: .001 });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!armed) return;
     if (reduced) {
       syncPlayback(-1);
       return;
@@ -687,8 +713,9 @@ export function WorkCarousel() {
         slides.forEach((slide, i) => {
           const isActive = i === currentActive;
           const isVisible = isActive || i === outgoingIdx;
-          slide.inert = !isActive;
-          slide.dataset.hidden = isVisible ? "false" : "true";
+          if (slide.inert === isActive) slide.inert = !isActive;
+          const hidden = String(!isVisible);
+          if (slide.dataset.hidden !== hidden) slide.dataset.hidden = hidden;
         });
       };
 
@@ -709,9 +736,9 @@ export function WorkCarousel() {
       // Initial resting states for slides 1..N-1.
       slides.forEach((slide, i) => {
         if (i === 0) return;
-        const copy = slide.querySelector<HTMLElement>(".wc-copy");
+        const inner = slide.querySelector<HTMLElement>(".wc-slide-inner");
         gsap.set(slide, { clipPath: WINDOW_START });
-        if (copy) gsap.set(copy, { opacity: 0, y: 20 });
+        if (inner) gsap.set(inner, { opacity: 0 });
       });
 
       // Build each transition beat: 55 settled, 35 expanding window transition.
@@ -721,7 +748,7 @@ export function WorkCarousel() {
         const prevDim = prevSlide.querySelector<HTMLElement>(".wc-dim");
         const prevCopy = prevSlide.querySelector<HTMLElement>(".wc-copy");
         const nextSlide = slides[i];
-        const nextCopy = nextSlide.querySelector<HTMLElement>(".wc-copy");
+        const nextInner = nextSlide.querySelector<HTMLElement>(".wc-slide-inner");
         const tStart = (i - 1) * BEAT + SETTLE;
 
         // Outgoing composition scales 1 -> 0.965, rises 24px, dims to brightness 0.55 (scrim opacity 0.45).
@@ -742,13 +769,13 @@ export function WorkCarousel() {
           { clipPath: WINDOW_END, duration: TRANS, ease: easeWindow },
           tStart
         );
-        // New type rises 20px over the last 35% of the transition.
-        if (nextCopy) {
+        // Wait until the window passes 55% width before revealing the incoming content.
+        if (nextInner) {
           tl.fromTo(
-            nextCopy,
-            { opacity: 0, y: 20 },
-            { opacity: 1, y: 0, duration: TRANS * 0.35, ease: easeWindow },
-            tStart + TRANS * 0.65
+            nextInner,
+            { opacity: 0 },
+            { opacity: 1, duration: TRANS * (1 - revealStart), ease: "power2.out" },
+            tStart + TRANS * revealStart
           );
         }
       }
@@ -788,7 +815,7 @@ export function WorkCarousel() {
           bumpLiveIfNeeded(nextActive);
         }
         updateVisibility(nextActive, outgoingIdx);
-        syncPlayback(nextPlaying);
+        syncPlayback(tl.scrollTrigger?.isActive && !document.hidden ? nextPlaying : -1);
       };
 
       tl.eventCallback("onUpdate", onScrollUpdate);
@@ -824,60 +851,52 @@ export function WorkCarousel() {
 
       slides.forEach((slide, i) => {
         if (i === 0) return;
-        const tween = gsap.fromTo(
+        const tween = gsap.timeline({ scrollTrigger: { trigger: slide, start: "top 92%", end: "+=160", scrub: .35 } });
+        tween.fromTo(
           slide,
           { clipPath: WINDOW_START },
           {
             clipPath: WINDOW_END,
             ease: easeWindow,
-            scrollTrigger: {
-              trigger: slide,
-              start: "top 92%",
-              end: "+=160",
-              scrub: 0.35,
-            },
-          }
+            duration: 1,
+          }, 0
         );
+        const inner = slide.querySelector(".wc-slide-inner");
+        if (inner) tween.fromTo(inner, { opacity: 0 }, { opacity: 1, duration: 1 - revealStart, ease: "power2.out" }, revealStart);
         if (tween.scrollTrigger) triggers.push(tween.scrollTrigger);
       });
 
-      const io = new IntersectionObserver(
-        entries => {
-          entries.forEach(entry => {
-            const idx = slides.indexOf(entry.target as HTMLElement);
-            if (idx < 0) return;
-            if (entry.intersectionRatio >= PLAY_COVERAGE && !document.hidden) {
-              if (activeRef.current !== idx) {
-                activeRef.current = idx;
-                setActive(idx);
-              }
-              syncPlayback(idx);
-            } else if (playingRef.current === idx) {
-              syncPlayback(-1);
-            }
-          });
-        },
-        { threshold: [0, PLAY_COVERAGE] }
-      );
-      slides.forEach(slide => io.observe(slide));
+      const media = slides.map(slide => slide.querySelector<HTMLElement>(".wc-media")!);
+      const visibleMedia = new Set<number>();
+      const io = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          const idx = media.indexOf(entry.target as HTMLElement);
+          if (entry.intersectionRatio >= .5) visibleMedia.add(idx);
+          else visibleMedia.delete(idx);
+        }
+        const idx = visibleMedia.size ? Math.min(...visibleMedia) : -1;
+        if (idx >= 0 && activeRef.current !== idx) { activeRef.current = idx; setActive(idx); }
+        syncPlayback(document.hidden ? -1 : idx);
+      }, { threshold: [0, .5] });
+      media.forEach(element => io.observe(element));
+      const onVisibility = () => {
+        if (document.hidden) syncPlayback(-1);
+        else media.forEach(element => { io.unobserve(element); io.observe(element); });
+      };
+      document.addEventListener("visibilitychange", onVisibility);
 
       return () => {
+        document.removeEventListener("visibilitychange", onVisibility);
         io.disconnect();
         triggers.forEach(tr => tr.kill());
         videoRefs.current.forEach(entry => pauseEntry(entry));
       };
     });
 
-    let mounted = true;
-    void document.fonts.ready.then(() => {
-      if (mounted) ScrollTrigger.refresh();
-    });
-
     return () => {
-      mounted = false;
       mm.revert();
     };
-  }, [reduced, syncPlayback, bumpLiveIfNeeded]);
+  }, [armed, reduced, syncPlayback, bumpLiveIfNeeded]);
 
   return (
     <div ref={rootRef} className="wc-root" role="region" aria-label={WORK_LABEL}>
@@ -887,7 +906,7 @@ export function WorkCarousel() {
           const externalHref = EXTERNAL_LINKS[item.slug];
           const displayName = item.shortName ?? item.name;
           // Only preload the active project and the next project.
-          const shouldPreload = reduced || i === active || i === active + 1;
+          const shouldPreload = near && !reduced && (i === active || i === active + 1);
 
           return (
             <article

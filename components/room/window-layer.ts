@@ -69,7 +69,7 @@ function disposeMeshes(list: THREE.Object3D[]) {
 }
 
 /** Build the layers. Returns the group, a per-frame update, and an optional real-backdrop swap flag. */
-export function createWindowLayer() {
+export function createWindowLayer(lowPower: boolean) {
   const group = new THREE.Group();
   group.name = "window_layers";
   const procedural: THREE.Object3D[] = [];
@@ -151,14 +151,13 @@ export function createWindowLayer() {
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: PALE, size: 0.012, transparent: true, opacity: 0.55, depthWrite: false }));
   dust.name = "dust";
-  group.add(dust);
+  if (!lowPower) group.add(dust);
+  else { geo.dispose(); dust.material.dispose(); }
 
   // Probe public/room/backdrop/; swap in all 5 layers only if the whole set is present.
   let disposed = false;
   const loadRealBackdrop = async (onReady?: () => void) => {
     try {
-      const head = await fetch(`${BACKDROP_DIR}/sky.webp`, { method: "HEAD" });
-      if (!head.ok || disposed) return;
       const loader = new THREE.TextureLoader();
       const load = (file: string, srgb: boolean) => loader.loadAsync(`${BACKDROP_DIR}/${file}`).then(t => {
         t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -167,12 +166,12 @@ export function createWindowLayer() {
       });
       const [skyTex, farTex, nearTex, cityTex, maskTex] = await Promise.all([
         load("sky.webp", true),
-        load("mountains-far.webp", true),
-        load("mountains-near.webp", true),
+        lowPower ? null : load("mountains-far.webp", true),
+        lowPower ? null : load("mountains-near.webp", true),
         load("city.webp", true),
-        load("city-windows-mask.webp", false),
+        lowPower ? null : load("city-windows-mask.webp", false),
       ]);
-      if (disposed) { [skyTex, farTex, nearTex, cityTex, maskTex].forEach(t => t.dispose()); return; }
+      if (disposed) { [skyTex, farTex, nearTex, cityTex, maskTex].forEach(t => t?.dispose()); return; }
 
       // Depths proportional to 400, 250, 120, 60 m equivalents inside the camera far=40 frustum.
       const makePlane = (mat: THREE.Material, w: number, h: number, x: number, y: number, z: number, name: string, fx: number, fy: number) => {
@@ -184,19 +183,19 @@ export function createWindowLayer() {
         parallax.push({ mesh: m, baseX: x, baseY: y, factorX: fx, factorY: fy });
       };
       const basic = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
-      twinkleMat = new THREE.ShaderMaterial({
+      twinkleMat = maskTex ? new THREE.ShaderMaterial({
         vertexShader: TWINKLE_VERT,
         fragmentShader: TWINKLE_FRAG,
         transparent: true,
         depthWrite: false,
         toneMapped: false,
         uniforms: { uCity: { value: cityTex }, uMask: { value: maskTex }, uTime: { value: 0 } },
-      });
+      }) : null;
 
       makePlane(basic(skyTex), 38, 15.8, -2.6, 1.8, -24.0, "backdrop_sky", 0.04, 0.02);
-      makePlane(basic(farTex), 25, 10.4, -2.1, 1.5, -15.0, "backdrop_mountains_far", 0.08, 0.03);
-      makePlane(basic(nearTex), 15, 6.2, -1.7, 1.35, -7.2, "backdrop_mountains_near", 0.14, 0.05);
-      makePlane(twinkleMat, 10.5, 4.35, -1.45, 1.25, -3.6, "backdrop_city", 0.24, 0.07);
+      if (farTex) makePlane(basic(farTex), 25, 10.4, -2.1, 1.5, -15.0, "backdrop_mountains_far", 0.08, 0.03);
+      if (nearTex) makePlane(basic(nearTex), 15, 6.2, -1.7, 1.35, -7.2, "backdrop_mountains_near", 0.14, 0.05);
+      makePlane(twinkleMat ?? basic(cityTex), 10.5, 4.35, -1.45, 1.25, -3.6, "backdrop_city", 0.24, 0.07);
 
       disposeMeshes(procedural);
       procedural.length = 0;
@@ -208,11 +207,11 @@ export function createWindowLayer() {
   let twinkle = 0;
   /** Per-frame: clouds/twinkle, motes float, and parallax plane offsets (zero allocations). */
   const update = (dt: number, t: number, parX = 0, parY = 0) => {
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; !lowPower && i < N; i++) {
       pos[i * 3] = base[i * 3] + Math.sin(t * 0.15 + ph[i]) * 0.08;
       pos[i * 3 + 1] = base[i * 3 + 1] + Math.sin(t * 0.11 + ph[i] * 2) * 0.06;
     }
-    geo.attributes.position.needsUpdate = true;
+    if (!lowPower) geo.attributes.position.needsUpdate = true;
 
     if (usingReal) {
       if (twinkleMat) twinkleMat.uniforms.uTime.value = t;
@@ -224,6 +223,7 @@ export function createWindowLayer() {
       return;
     }
 
+    if (lowPower) return;
     clouds.offset.x = (clouds.offset.x + dt / 90) % 1;
     twinkle += dt;
     if (twinkle > 0.35) {

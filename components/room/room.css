@@ -3,6 +3,8 @@
   .room-scene, .notebook-overlay { --room-bg: #242329; --room-ink: #becfd4; --room-copper: #df855d; }
   .room-scene { --room-fade: 1; position: absolute; inset: 0; background: var(--room-bg); color: var(--room-ink); overflow: hidden; }
   .room-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; opacity: 0; transition: opacity 300ms linear; }
+  /* The bottom scrim covers the image edge and the room surface below it. */
+  .room-poster { position: absolute; inset: 0; width: 100%; height: min(calc(100% - 8px), calc(100svh - 8px)); object-fit: cover; }
   .room-scene::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(to bottom, rgba(36,35,41,0), rgba(36,35,41,.82)); pointer-events: none; opacity: var(--room-fade); }
   /* Room UI stays hidden while the preloader is opaque, then fades in 300 ms after the split starts. */
   :root[data-intro="running"] .room-scene :is(.room-hotspots, .room-facts, .room-hint) { opacity: 0 !important; pointer-events: none; }
@@ -30,8 +32,10 @@
   .room-facts dd { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: #f3f4f2; font-family: var(--font-body, inherit); }
   .room-facts dd .split-flap, .room-facts dd .flap-visual { font-family: var(--font-body), sans-serif; }
   /* Flap cards are fixed-width for mono; in the facts panel let each glyph take its natural proportional width. */
-  .room-facts dd .flap-card { width: auto; }
-  .room-facts dd .flap-card::before { position: static; display: inline-block; }
+  .room-facts dd .flap-card { width: auto; border: 0; }
+  .room-facts dd .flap-card[data-flipping] { box-shadow: inset 0 0 0 1px var(--line); }
+  .room-facts dd .flap-card::before { position: static; display: inline-block; content: attr(data-target); }
+  .room-facts dd .flap-card[data-flipping]::before { content: attr(data-target); color: transparent; }
   .room-facts dd .flap-word { gap: 0; }
   .room-facts .room-facts-list > div:last-child dd { display: flex; align-items: center; gap: 10px; }
   .room-facts .room-facts-list > div:last-child dd::before { content: ""; width: 2px; height: 14px; flex: 0 0 2px; border-radius: 1px; background: var(--room-copper); }

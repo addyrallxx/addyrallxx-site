@@ -19,13 +19,10 @@
     left: 0;
     right: 0;
     height: calc(50% + 1px);
-    background-color: rgba(36, 35, 41, 0.94);
+    background-color: rgba(36, 35, 41, 0.56);
     background-image:
-      linear-gradient(180deg, rgba(30, 38, 52, 0.42) 0%, rgba(36, 35, 41, 0.14) 100%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
-    background-size: 100% 100%, 160px 160px;
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+      linear-gradient(180deg, rgba(30, 38, 52, 0.42) 0%, rgba(36, 35, 41, 0.14) 100%);
+    background-size: 100% 100%;
     will-change: transform, opacity;
   }
 
@@ -37,8 +34,7 @@
   .thread-intro .intro-half-bottom {
     bottom: 0;
     background-image:
-      linear-gradient(0deg, rgba(24, 29, 40, 0.48) 0%, rgba(36, 35, 41, 0.14) 100%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");
+      linear-gradient(0deg, rgba(24, 29, 40, 0.48) 0%, rgba(36, 35, 41, 0.14) 100%);
     border-top: 1px solid rgb(190 207 212 / .12);
   }
 
@@ -84,6 +80,14 @@
     text-transform: uppercase;
     color: #BECFD4;
   }
+  /* Decorative lettering stays out of the page's contentful paint candidates. */
+  .thread-intro :is(.intro-wordmark, .intro-sub) {
+    display: block;
+    width: 100%;
+    height: 1.25em;
+    overflow: visible;
+  }
+  .thread-intro .intro-wordmark { height: 1em; }
 
   /* Full-width copper thread SVG aligned across the 50 percent seam. */
   .thread-intro .intro-thread-svg {

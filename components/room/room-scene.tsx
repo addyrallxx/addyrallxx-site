@@ -2,7 +2,7 @@
 // The 3D room hero shell: canvas, DOM hotspots, card, back control, overlays, scroll-out and fallbacks.
 // Mounted by components/sections/hero.tsx. The imperative engine lives in room-engine.ts (loaded lazily).
 // React state changes only on user actions, never per frame.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -11,10 +11,11 @@ import { ROOM_HOTSPOTS, type RoomHotspotId } from "@/lib/room/manifest";
 import type { RoomEngine } from "./room-engine";
 import { roomCard, roomLabel } from "./room-content";
 import { NotebookOverlay } from "./notebook-overlay";
-import { RoomOS } from "./os/room-os";
 import "./room.css";
 
 type Lenis = { stop: () => void; start: () => void };
+const loadRoomOS = () => import("./os/room-os").then(module => ({ default: module.RoomOS }));
+const RoomOS = lazy(loadRoomOS);
 
 export function RoomScene({ children }: { children?: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -46,6 +47,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     if (!eng) return;
     if (el) lastBtn.current = el;
     const action = ROOM_HOTSPOTS.find(h => h.id === id)!.action;
+    if (action === "os") void loadRoomOS().catch(() => {});
     clearTimeout(cardTimer.current);
     setCard(null); setFocus(id);
     if (action === "card") cardTimer.current = window.setTimeout(() => setCard(id), eng.live ? 600 : 0);
@@ -57,27 +59,61 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     gsap.registerPlugin(ScrollTrigger);
     let disposed = false;
     let trigger: ScrollTrigger | undefined;
+    let visible = false, launched = false, posterDecoded = false, paint = 0, idle = 0, timer = 0;
     const small = matchMedia("(max-width: 719px)");
     const syncPhone = () => setPhone(small.matches);
     syncPhone();
     small.addEventListener("change", syncPhone);
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-    const staticMode = matchMedia("(prefers-reduced-motion: reduce)").matches || saveData;
-    void import("./room-engine").then(async m => {
-      const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, onPick: id => activate(id) });
-      if (disposed) { eng.dispose(); return; }
-      engine.current = eng;
-      // Scroll out: the first 0.8 viewport heights tilt the camera toward the notebook and fade the room UI.
-      const hero = el.closest("section") ?? el;
-      trigger = ScrollTrigger.create({
-        trigger: hero, start: "top top", end: () => "+=" + innerHeight * 0.8, scrub: 0.6,
-        onUpdate: self => { eng.setScroll(self.progress); el.style.setProperty("--room-fade", String(1 - Math.min(1, self.progress * 1.6))); },
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const lowPower = small.matches || saveData || (memory ?? 4) < 4 || navigator.hardwareConcurrency < 4;
+    const staticMode = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const launch = () => {
+      if (disposed || launched || !visible || document.hidden) return;
+      launched = true;
+      void import("./room-engine").then(async m => {
+        if (disposed) return;
+        const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower,
+          isVisible: () => visible && !disposed, onPick: id => activate(id) });
+        if (disposed) { eng.dispose(); return; }
+        engine.current = eng;
+        // Tilt toward the notebook and fade the UI through the first 0.8 viewport heights.
+        const hero = el.closest("section") ?? el;
+        trigger = ScrollTrigger.create({
+          trigger: hero, start: "top top", end: () => "+=" + innerHeight * 0.8, scrub: 0.6,
+          onUpdate: self => { eng.setScroll(self.progress); el.style.setProperty("--room-fade", String(1 - Math.min(1, self.progress * 1.6))); },
+        });
+      }).catch(() => { /* The poster remains visible if the engine cannot initialize. */ });
+    };
+    // Let the browser paint the poster before scheduling any Three.js work.
+    const schedule = () => {
+      if (disposed || launched || !posterDecoded || !visible || document.hidden) return;
+      cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
+      paint = requestAnimationFrame(() => {
+        paint = requestAnimationFrame(() => {
+          if (window.requestIdleCallback) idle = window.requestIdleCallback(launch, { timeout: 1500 });
+          else timer = window.setTimeout(launch, 0);
+        });
       });
-    });
+    };
     // Render only while the hero is on screen (document.hidden is handled inside the engine, never blur).
-    const io = new IntersectionObserver(([e]) => engine.current?.setVisible(e.isIntersecting));
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      engine.current?.setVisible(visible);
+      schedule();
+    });
     io.observe(el);
-    return () => { disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone); trigger?.kill(); engine.current?.dispose(); engine.current = null; };
+    void el.querySelector<HTMLImageElement>(".room-poster")!.decode().catch(() => {}).then(() => {
+      posterDecoded = true;
+      schedule();
+    });
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
+      document.removeEventListener("visibilitychange", schedule);
+      cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
+      trigger?.kill(); engine.current?.dispose(); engine.current = null;
+    };
   }, [activate]);
 
   // Esc returns home; overlays freeze page scroll while open.
@@ -96,6 +132,12 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const pan = (f: "phone" | "phoneRight") => { engine.current?.panTo(f); setFrame(f); };
 
   return <div className="room-scene" ref={wrap} role="group" aria-label={ROOM.label} data-focus={focus ?? ""}>
+    <link rel="preload" as="image" href="/room/poster-800.webp" media="(max-width: 719px)" fetchPriority="high" />
+    <link rel="preload" as="image" href="/room/poster.webp" media="(min-width: 720px)" fetchPriority="high" />
+    <picture>
+      <source media="(max-width: 719px)" srcSet="/room/poster-800.webp" width={800} height={1732} />
+      <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} fetchPriority="high" alt="" />
+    </picture>
     <canvas ref={canvas} className="room-canvas" />
     <div className="room-hotspots">
       {ROOM_HOTSPOTS.map(h => <button key={h.id} type="button" className="room-hs" aria-label={roomLabel(h.id)}
@@ -121,6 +163,9 @@ export function RoomScene({ children }: { children?: ReactNode }) {
         <button type="button" className="room-card-close" onClick={goHome}>{ROOM.close}</button>
       </div>
     </aside>}
-    {client && createPortal(<><RoomOS open={os} onClose={goHome} /><NotebookOverlay open={nb} onClose={goHome} /></>, document.body)}
+    {client && createPortal(<>
+      {os && <Suspense fallback={null}><RoomOS open onClose={goHome} /></Suspense>}
+      <NotebookOverlay open={nb} onClose={goHome} />
+    </>, document.body)}
   </div>;
 }
