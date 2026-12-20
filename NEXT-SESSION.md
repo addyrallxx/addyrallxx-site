@@ -1,5 +1,22 @@
 # Portfolio rebuild handoff
 
+## 2026-12-20 14:55: Level 5 paused for the evening (current; read this first)
+Live on main and level4: 61c3300 (room round 6 plus E92 v7) on top of f76b4bf and 84efa7b. Gates at that commit: tsc clean, lint 0 errors, build ok.
+61c3300 shipped: 2048 walnut PBR desk top (also hides the stale shadow mark), E92 seated by its true lowest tyre vertex (no rear float), a silhouette contact shadow with tyre AO, the mouse moved left, a first performance pass (desktop scroll median 20.7 to 12.5 ms). E92 v7 (Gemini, Cycles GPU renders in assets-src/room/e92/v3/renders/v7-*.png): both angel eyes matched D65 white, 19 inch polished BBS LMs with thinner sidewalls, gold M Brembo calipers and drilled ceramic discs, darker Bernina Grey with baked gold flake maps, 5 percent rear and rear-quarter tint, one gloss carbon for the roof, mirrors, lip and diffuser, a PSM ducktail spoiler. Build scripts: assets-src/room/e92/v3/build_v6.py and build_v7.py.
+Usage at pause: Claude 5 h 75 percent (resets about 15:20), week 12 percent; Codex 5 h about 10 percent left (resets 15:30); Gemini 5 h about 46 percent left. Next session starts in a new chat after all three reset: call get_usage, read this section, then ~/.claude/conductor/MISSION.md.
+Open issues (nothing is running; all queues empty; cron autopilot deleted; MISSION.md status paused):
+1. Scroll stutter at the hero to Work carousel pin boundary: p95 146 ms, max 167 ms on the dev server (median now 12.5 ms). Re-measure on a production build (next build, next start on port 3110, confirm the PID owns the port), then fix. Read raw-assets/perf-trace.md (Codex q829, landed after Gemini's loop started and was never acted on) and raw-assets/report-r6-perf.md first.
+2. Cold-start main-thread tasks 153 ms and 127 ms against a 50 ms budget.
+3. Re-export the Draco public/room/opt/totaltex.glb and opt/shelfprops.glb to meshopt.
+4. Lighthouse not re-run since 61c3300 (last live: mobile 70, desktop 94). Target mobile 80+, desktop 95+, 60 fps idle, scroll and glide at full quality.
+5. Not yet checked by eye in the room: E92 v7 paint in room lighting (the PMREM env sets paint envMapIntensity 0.28), camera glide feel, iPad close-up, the room at 390 px. Front tyres sit 0.15 mm above the desk (rake in the GLB); invisible but noted.
+6. heading-order a11y at components/work/work-carousel.tsx:918. 12 ESLint warnings (0 errors).
+7. E92 donor model licences: confirm and list in the footer credits.
+8. Meridian work slide is still a poster; needs a live demo capture.
+9. Raw public/room/e92.glb (23.8 MB, v7 export) is modified but deliberately NOT committed: the site loads only public/room/opt/e92.glb. Decide: restore it with git checkout or move raw exports out of public/.
+10. Untracked and unreferenced, leave alone: public/icons/playwright.svg and remotion.svg (zero bytes), public/puzzled/showcase-safe.mp4/.webm, public/studio/background.png.
+11. Adnan said there is "a lot of stuff" to touch up; he will give the list next session. Wait for it before starting new work.
+
 ## 2026-12-20 evening: Level 5 state (current; read this first)
 Live on main: 84efa7b (room round 5) on top of bd50785, d995d6b, 9413557, 3ec4c40, cad47c3. Specs: docs/ROOM.md (s1 to s11), docs/REDESIGN-1220.md, docs/BACKLOG-NIGHT-1220.md, docs/BACKLOG-R4-1220.md. Mission and every job id: ~/.claude/conductor/MISSION.md. Vault: wiki/concepts/Portfolio Level 5.md and wiki/projects/portfolio/ (Gemini 772c is updating them).
 Shipped: 3D penthouse room hero (photoreal Calgary backdrop v2, E92 with BBS LM and gold M brakes, RGB PC, desk kit with Secretlab Titan and the real TotalTex notebook, shelf props, iPad with FitTrack, Claude Code style monitor with dock, clickable objects with camera glides, no labels), always-on "blue hour stitch" loader (Claude), sheet page transitions (Claude), School page rework, Work carousel with 60 fps captures for all 7 projects (skip bug fixed via ScrollTrigger.sort/refresh after the lazy pin), Services viewer, card fan, Ash Form palette, footer with credits. Lighthouse live: mobile 70, desktop 94.
