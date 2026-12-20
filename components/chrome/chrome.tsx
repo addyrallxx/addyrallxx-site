@@ -6,7 +6,6 @@ import { TransitionLink as Link } from "@/components/page-transition";
 import { CHROME, NAV, SITE } from "@/lib/content";
 import { TransitionLink } from "@/components/page-transition";
 import "@/lib/scroll";
-import { Clocks } from "./clocks";
 import "./current-route.css";
 
 export function Chrome() {
@@ -14,7 +13,6 @@ export function Chrome() {
   const [section, setSection] = useState("");
   const sheet = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   const previousOverflow = useRef("");
   const close = () => sheet.current?.close();
   const trapFocus = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -42,33 +40,11 @@ export function Chrome() {
   };
   useEffect(() => {
     const dialog = sheet.current;
-    const hero = document.querySelector(".hero");
-    let heroHeight = hero?.clientHeight ?? window.innerHeight;
-    let pastHero: boolean | undefined;
-    let previousScroll = 0;
-    let phone = window.innerWidth < 720;
-    const onScroll = () => {
-      const lenis = window.__lenis;
-      const position = lenis?.animatedScroll ?? window.scrollY;
-      const past = position >= heroHeight;
-      const hideOnPhone = window.innerWidth < 768 && position > 600;
-      if (bottom.current) bottom.current.dataset.hiddenPhone = String(hideOnPhone);
-      if (Math.abs(position - previousScroll) > 1) {
-        if (bottom.current && phone) bottom.current.dataset.scrollUp = String(position < previousScroll);
-        previousScroll = position;
-      }
-      // Cached Lenis position avoids flushing styles after animated DOM writes.
-      if (bottom.current && past !== pastHero) { bottom.current.dataset.pastHero = String(past); pastHero = past; }
+    const resize = () => {
+      if (window.innerWidth >= 720) close();
     };
-    const observer = new ResizeObserver(entries => { heroHeight = entries[0].target.clientHeight; onScroll(); });
-    if (hero) observer.observe(hero);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    const resize = () => { phone = window.innerWidth < 720; onScroll(); if (!phone) close(); };
     window.addEventListener("resize", resize);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      observer.disconnect();
       window.removeEventListener("resize", resize);
       if (dialog?.open) {
         document.body.style.overflow = previousOverflow.current;
@@ -96,10 +72,6 @@ export function Chrome() {
           <button ref={menu} className="menu-button" type="button" onClick={open} aria-haspopup="dialog" aria-controls="phone-menu">{CHROME.menu}</button>
         </nav>
       </header>
-      <div className="chrome-bottom" ref={bottom}>
-        <Clocks />
-        <p className="availability"><span className="live-dot" data-day="true" aria-hidden="true" />{CHROME.availability}</p>
-      </div>
     </div>
     {/* Native modal dialog supplies the focus trap, inert background and Escape handling. */}
     <dialog id="phone-menu" className="menu-sheet" ref={sheet} aria-label={CHROME.menu} onClose={restore} onCancel={close} onKeyDown={trapFocus} data-lenis-prevent>

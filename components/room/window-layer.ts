@@ -75,6 +75,8 @@ export function createWindowLayer(lowPower: boolean) {
   const procedural: THREE.Object3D[] = [];
   const parallax: ParallaxItem[] = [];
   let twinkleMat: THREE.ShaderMaterial | null = null;
+  let hazePlane: THREE.Mesh | null = null;
+  let hazeMap: THREE.Texture | null = null;
   let usingReal = false;
 
   // Sky: blue hour, copper glow just above the ridge.
@@ -183,17 +185,19 @@ export function createWindowLayer(lowPower: boolean) {
         load("sky.webp", true),
         lowPower ? null : load("mountains-far.webp", true),
         lowPower ? null : load("mountains-near.webp", true),
+        lowPower ? null : load("haze.webp", true),
         load("city.webp", true),
         lowPower ? null : load("city-windows-mask.webp", false),
       ]);
-      const [skyTex, farTex, nearTex, cityTex, maskTex] = results.map(result => result.status === "fulfilled" ? result.value : null);
-      if (results.some(result => result.status === "rejected") || !skyTex || !cityTex) {
+      const [skyTex, farTex, nearTex, hazeTex, cityTex, maskTex] = results.map(result => result.status === "fulfilled" ? result.value : null);
+      if (results[0].status === "rejected" || results[4].status === "rejected" || !skyTex || !cityTex) {
         loaded.forEach(texture => texture.dispose());
         return;
       }
-      if (disposed) { [skyTex, farTex, nearTex, cityTex, maskTex].forEach(t => t?.dispose()); return; }
+      if (disposed) { [skyTex, farTex, nearTex, hazeTex, cityTex, maskTex].forEach(t => t?.dispose()); return; }
 
       // Depths proportional to 400, 250, 120, 60 m equivalents inside the camera far=40 frustum.
+      // Parallax factors are exact depth-correct fractions of the camera offset in metres (sky 0, far 0.05, near 0.1, city 0.18).
       const makePlane = (mat: THREE.Material, w: number, h: number, x: number, y: number, z: number, name: string, fx: number, fy: number) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
         m.position.set(x, y, z);
@@ -201,6 +205,7 @@ export function createWindowLayer(lowPower: boolean) {
         m.userData.hs = "window";
         group.add(m);
         parallax.push({ mesh: m, baseX: x, baseY: y, factorX: fx, factorY: fy });
+        return m;
       };
       const basic = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });
       twinkleMat = maskTex ? new THREE.ShaderMaterial({
@@ -212,10 +217,16 @@ export function createWindowLayer(lowPower: boolean) {
         uniforms: { uCity: { value: cityTex }, uMask: { value: maskTex }, uTime: { value: 0 } },
       }) : null;
 
-      makePlane(basic(skyTex), 38, 15.8, -2.6, 1.8, -24.0, "backdrop_sky", 0.04, 0.02);
-      if (farTex) makePlane(basic(farTex), 25, 10.4, -2.1, 1.5, -15.0, "backdrop_mountains_far", 0.08, 0.03);
-      if (nearTex) makePlane(basic(nearTex), 15, 6.2, -1.7, 1.35, -7.2, "backdrop_mountains_near", 0.14, 0.05);
-      makePlane(twinkleMat ?? basic(cityTex), 10.5, 4.35, -1.45, 1.25, -3.6, "backdrop_city", 0.24, 0.07);
+      // Sky extends well above the top frustum edge so there is never a grey band under the nav.
+      makePlane(basic(skyTex), 42, 28, -2.6, 4.6, -24.0, "backdrop_sky", 0, 0);
+      if (farTex) makePlane(basic(farTex), 25, 10.4, -2.1, 1.5, -15.0, "backdrop_mountains_far", 0.05, 0.05);
+      if (nearTex) makePlane(basic(nearTex), 15, 6.2, -1.7, 1.35, -7.2, "backdrop_mountains_near", 0.10, 0.10);
+      if (hazeTex) {
+        hazeTex.wrapS = THREE.RepeatWrapping;
+        hazePlane = makePlane(new THREE.MeshBasicMaterial({ map: hazeTex, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false }), 14, 5.2, -1.6, 1.3, -5.2, "backdrop_haze", 0.12, 0.08);
+        hazeMap = hazeTex;
+      }
+      makePlane(twinkleMat ?? basic(cityTex), 10.5, 4.35, -1.45, 1.25, -3.6, "backdrop_city", 0.18, 0.18);
 
       disposeMeshes(procedural);
       procedural.length = 0;
@@ -235,11 +246,13 @@ export function createWindowLayer(lowPower: boolean) {
 
     if (usingReal) {
       if (twinkleMat) twinkleMat.uniforms.uTime.value = t;
+      if (hazeMap) hazeMap.offset.x = (t / 120) % 1;
       for (let i = 0; i < parallax.length; i++) {
         const p = parallax[i];
         p.mesh.position.x = p.baseX - parX * p.factorX;
         p.mesh.position.y = p.baseY - parY * p.factorY;
       }
+      if (hazePlane) hazePlane.position.x += Math.sin(t * 0.06) * 0.12;
       return;
     }
 

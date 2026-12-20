@@ -13,12 +13,12 @@
     --sv-mist: #becfd4;
     --sv-ink: #f3f4f2;
     --sv-copper: #df855d;
-    --sv-ease: cubic-bezier(0.65, 0, 0.35, 1);
+    --sv-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
     position: relative;
     background: var(--sv-bg);
     color: var(--sv-ink);
-    min-height: calc(100svh + var(--sv-pin-svh, 210svh));
+    min-height: calc(100svh + var(--sv-pin-svh, 330svh));
     scroll-margin-top: 96px;
   }
 
@@ -87,7 +87,7 @@
     background: var(--sv-copper);
     transform: scaleY(0);
     transform-origin: top;
-    transition: transform 240ms var(--sv-ease);
+    transition: transform 700ms var(--sv-ease);
   }
 
   .sv-item.is-active::before {
@@ -126,7 +126,7 @@
     line-height: 1.15;
     letter-spacing: -0.02em;
     color: var(--sv-mist);
-    transition: color 220ms ease-out;
+    transition: color 600ms var(--sv-ease), font-size 600ms var(--sv-ease);
   }
 
   .sv-item.is-active .sv-title {
@@ -220,17 +220,18 @@
     position: relative;
     width: 100%;
     height: 100%;
-    transform: scale(1.04);
+    transform: translate3d(0, 2.5%, 0) scale(1.06);
     transform-origin: center;
+    will-change: transform;
   }
 
   .sv-layer.is-base .sv-media-wrap {
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 
-  /* Click/focus transitions animate cleanly over 480ms with the S curve. */
+  /* Click/focus transitions animate slowly over 1050ms with expo.out. */
   .sv-section[data-manual="true"] .sv-layer {
-    transition: clip-path 480ms var(--sv-ease);
+    transition: clip-path 1050ms var(--sv-ease);
   }
 
   .sv-section[data-manual="true"] .sv-layer.is-revealed {
@@ -238,11 +239,11 @@
   }
 
   .sv-section[data-manual="true"] .sv-media-wrap {
-    transition: transform 480ms var(--sv-ease);
+    transition: transform 1050ms var(--sv-ease);
   }
 
   .sv-section[data-manual="true"] .sv-layer.is-revealed .sv-media-wrap {
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 
   .sv-media-el {

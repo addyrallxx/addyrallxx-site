@@ -1,0 +1,692 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main"
+  - generic [ref=e3]:
+    - generic:
+      - banner:
+        - link "Adnan Shakib" [ref=e4] [cursor=pointer]:
+          - /url: /
+        - navigation "Menu":
+          - link "Work" [ref=e5] [cursor=pointer]:
+            - /url: /#work
+          - link "School" [ref=e6] [cursor=pointer]:
+            - /url: /school
+          - link "Info" [ref=e7] [cursor=pointer]:
+            - /url: /#info
+          - link "Contact" [ref=e8] [cursor=pointer]:
+            - /url: /#contact
+    - main [ref=e9]:
+      - generic [ref=e10]:
+        - heading "Hi, I'm Adnan. Here's my work." [level=1] [ref=e11]
+        - paragraph [ref=e12]: I study computer science at the University of Calgary and co-run Puzzled, a listings business for car dealerships in Alberta and BC. I'm also next in line to run TotalTex, my family's garment trims factory in Dhaka.
+        - group "Adnan's room. Click an object to look closer." [ref=e13]:
+          - generic:
+            - generic:
+              - generic:
+                - term: Studying
+                - definition:
+                  - generic "Computer Science, University of Calgary":
+                    - generic [aria-hidden]:
+                      - generic:
+                        - generic: C
+                        - generic: o
+                        - generic: m
+                        - generic: p
+                        - generic: u
+                        - generic: t
+                        - generic: e
+                        - generic: r
+                      - generic:
+                        - generic: S
+                        - generic: c
+                        - generic: i
+                        - generic: e
+                        - generic: "n"
+                        - generic: c
+                        - generic: e
+                        - generic: ","
+                      - generic:
+                        - generic: U
+                        - generic: "n"
+                        - generic: i
+                        - generic: v
+                        - generic: e
+                        - generic: r
+                        - generic: s
+                        - generic: i
+                        - generic: t
+                        - generic: "y"
+                      - generic:
+                        - generic: o
+                        - generic: f
+                      - generic:
+                        - generic: C
+                        - generic: a
+                        - generic: l
+                        - generic: g
+                        - generic: a
+                        - generic: r
+                        - generic: "y"
+              - generic:
+                - term: Running
+                - definition:
+                  - generic "Puzzled and Handled":
+                    - generic [aria-hidden]:
+                      - generic:
+                        - generic: P
+                        - generic: u
+                        - generic: z
+                        - generic: z
+                        - generic: l
+                        - generic: e
+                        - generic: d
+                      - generic:
+                        - generic: a
+                        - generic: "n"
+                        - generic: d
+                      - generic:
+                        - generic: H
+                        - generic: a
+                        - generic: "n"
+                        - generic: d
+                        - generic: l
+                        - generic: e
+                        - generic: d
+              - generic:
+                - term: Taking over
+                - definition:
+                  - generic "Named successor, TotalTex, Dhaka":
+                    - generic [aria-hidden]:
+                      - generic:
+                        - generic: "N"
+                        - generic: a
+                        - generic: m
+                        - generic: e
+                        - generic: d
+                      - generic:
+                        - generic: s
+                        - generic: u
+                        - generic: c
+                        - generic: c
+                        - generic: e
+                        - generic: s
+                        - generic: s
+                        - generic: o
+                        - generic: r
+                        - generic: ","
+                      - generic:
+                        - generic: T
+                        - generic: o
+                        - generic: t
+                        - generic: a
+                        - generic: l
+                        - generic: T
+                        - generic: e
+                        - generic: x
+                        - generic: ","
+                      - generic:
+                        - generic: D
+                        - generic: h
+                        - generic: a
+                        - generic: k
+                        - generic: a
+              - generic:
+                - term: Looking for
+                - definition:
+                  - generic "Summer internships":
+                    - generic [aria-hidden]:
+                      - generic:
+                        - generic: S
+                        - generic: u
+                        - generic: m
+                        - generic: m
+                        - generic: e
+                        - generic: r
+                      - generic:
+                        - generic: i
+                        - generic: "n"
+                        - generic: t
+                        - generic: e
+                        - generic: r
+                        - generic: "n"
+                        - generic: s
+                        - generic: h
+                        - generic: i
+                        - generic: p
+                        - generic: s
+          - paragraph [aria-hidden]: Click anything, or scroll
+      - region "Selected work" [ref=e16]:
+        - generic [ref=e17]:
+          - article [ref=e18]:
+            - generic [ref=e19]:
+              - heading [level=3] [ref=e21]:
+                - link "Puzzled" [ref=e22] [cursor=pointer]:
+                  - /url: /work/puzzled
+              - img "Puzzled" [ref=e28]
+          - article [ref=e29]:
+            - generic [ref=e30]:
+              - heading [level=3] [ref=e32]:
+                - link "Handled AI" [ref=e33] [cursor=pointer]:
+                  - /url: https://handled-ai.pages.dev
+              - generic [ref=e37]:
+                - generic "Handled AI" [ref=e39]
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic:
+                        - generic "Handled AI mobile"
+          - article [ref=e40]:
+            - generic [ref=e41]:
+              - heading [level=3] [ref=e43]:
+                - link "TotalTex Web" [ref=e44] [cursor=pointer]:
+                  - /url: https://totaltex-bd.com
+              - generic "TotalTex Web" [ref=e50]
+          - article [ref=e51]:
+            - generic [ref=e52]:
+              - heading [level=3] [ref=e54]:
+                - link "TotalTex Ops" [ref=e55] [cursor=pointer]:
+                  - /url: /work/totaltex-ops
+              - img "TotalTex Ops" [ref=e62]
+          - article [ref=e63]:
+            - generic [ref=e64]:
+              - heading [level=3] [ref=e66]:
+                - link "Portfolios" [ref=e67] [cursor=pointer]:
+                  - /url: https://sadman-shakib.vercel.app
+              - generic "Portfolios" [ref=e73]
+          - article [ref=e74]:
+            - generic [ref=e75]:
+              - heading [level=3] [ref=e77]:
+                - link "Meridian" [ref=e78] [cursor=pointer]:
+                  - /url: /work/meridian
+              - img "Meridian" [ref=e84]
+          - article [ref=e85]:
+            - generic [ref=e86]:
+              - heading [level=3] [ref=e88]:
+                - link "FitTrack" [ref=e89] [cursor=pointer]:
+                  - /url: https://addyrallxx.github.io/fittrack/fittrack.html
+              - generic [ref=e93]:
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic "FitTrack on Galaxy S26 Ultra"
+                - generic:
+                  - generic:
+                    - generic:
+                      - generic "FitTrack on iPhone 18 Pro Max"
+      - generic [aria-hidden]:
+        - generic:
+          - generic:
+            - generic: Puzzled /
+            - generic: Handled AI /
+            - generic: TotalTex Web /
+            - generic: TotalTex Ops /
+            - generic: Sadman Shakib /
+            - generic: Meridian /
+            - generic: FitTrack /
+          - generic:
+            - generic: Puzzled /
+            - generic: Handled AI /
+            - generic: TotalTex Web /
+            - generic: TotalTex Ops /
+            - generic: Sadman Shakib /
+            - generic: Meridian /
+            - generic: FitTrack /
+          - generic:
+            - generic: Puzzled /
+            - generic: Handled AI /
+            - generic: TotalTex Web /
+            - generic: TotalTex Ops /
+            - generic: Sadman Shakib /
+            - generic: Meridian /
+            - generic: FitTrack /
+      - region [ref=e94]:
+        - generic [ref=e97]:
+          - heading "Other Things" [level=2] [ref=e98]: Other
+          - generic [ref=e100]:
+            - link "Handled AI Our home services app. A photo in, a licensed pro booked." [ref=e102] [cursor=pointer]:
+              - /url: /work/handled
+              - generic [ref=e105]:
+                - strong [ref=e106]: Handled AI
+                - generic [ref=e107]: Our home services app. A photo in, a licensed pro booked.
+            - link "TotalTex The family factory in Dhaka I'm next in line to run." [ref=e109] [cursor=pointer]:
+              - /url: /work/totaltex-ops
+              - generic [ref=e112]:
+                - strong [ref=e113]: TotalTex
+                - generic [ref=e114]: The family factory in Dhaka I'm next in line to run.
+            - link "The E92 Bernina Grey, BBS, mostly built by me." [ref=e116] [cursor=pointer]:
+              - /url: /#e92
+              - generic [ref=e119]:
+                - strong [ref=e120]: The E92
+                - generic [ref=e121]: Bernina Grey, BBS, mostly built by me.
+          - generic [aria-hidden] [ref=e122]: Things
+      - region "Dhaka / Calgary" [ref=e123]:
+        - generic [ref=e124]:
+          - heading "Dhaka" [level=2] [ref=e126]
+          - heading "Calgary" [level=2] [ref=e128]
+      - region [ref=e129]:
+        - generic [ref=e130]:
+          - heading "Alongside school" [level=2] [ref=e132]
+          - generic [ref=e133]:
+            - generic [ref=e134]:
+              - heading "Puzzled" [level=3] [ref=e135]
+              - paragraph [ref=e138]:
+                - generic [ref=e139]: The dealership business I co-run with my roommate. Seven Alberta and BC dealerships at the peak, four active now.
+            - generic [ref=e141]:
+              - heading "TotalTex" [level=3] [ref=e142]
+              - paragraph [ref=e145]:
+                - generic [ref=e146]: My father's garment trims factory in Dhaka, about 250 people. I built its order system and I'm the named successor.
+            - generic [ref=e148]:
+              - heading "Handled AI" [level=3] [ref=e149]
+              - paragraph [ref=e152]:
+                - generic [ref=e153]: "Our CPSC 598 capstone: a home services app for Calgary homeowners. I lead product and engineering on a team of three."
+            - generic [ref=e155]:
+              - heading "The studio" [level=3] [ref=e156]
+              - paragraph [ref=e159]:
+                - generic [ref=e160]: My orchestration centre, where Claude, Codex and Gemini work as one team and learn from every job.
+      - region [ref=e162]:
+        - generic [ref=e163]:
+          - heading "Taste" [level=2] [ref=e165]
+          - paragraph [ref=e166]:
+            - generic [ref=e168]: I can taste
+            - generic [ref=e170]:
+              - text: a bad
+              - generic [ref=e171]:
+                - generic [ref=e172]: m
+                - generic [ref=e173]:
+                  - text: a
+                  - generic [aria-hidden]:
+                    - generic: 2px
+                - generic [ref=e174]: r
+                - generic [ref=e175]: g
+                - generic [ref=e176]: i
+                - generic [ref=e177]: "n"
+                - generic [ref=e178]: .
+          - paragraph [ref=e180]: "Spacing, type and motion are where software shows whether anyone cared. I check them the way I check a database schema: closely, and before it ships."
+      - region [ref=e181]:
+        - generic [ref=e182]:
+          - heading "Tools" [level=2] [ref=e183]
+          - generic [ref=e184]:
+            - generic [ref=e185]:
+              - generic [ref=e186]:
+                - img "Python" [ref=e187]
+                - img "TypeScript" [ref=e189]
+                - img "JavaScript" [ref=e191]
+                - img "Java" [ref=e193]
+                - img "Kotlin" [ref=e195]
+                - img "Next.js" [ref=e197]
+                - img "React" [ref=e199]
+                - img "Tailwind CSS" [ref=e201]
+                - img "Node.js" [ref=e203]
+                - img "GSAP" [ref=e205]
+                - img "Three.js" [ref=e207]
+                - img "Expo" [ref=e209]
+                - img "PostgreSQL" [ref=e211]
+                - img "Drizzle" [ref=e213]
+                - img "Docker" [ref=e215]
+                - img "Vercel" [ref=e217]
+                - img "Git" [ref=e219]
+                - img "Cloudflare" [ref=e221]
+                - img "Supabase" [ref=e223]
+                - img "Claude Code" [ref=e225]
+                - img "Codex" [ref=e227]
+                - img "Gemini" [ref=e229]
+                - img "MCP" [ref=e231]
+                - img "LangChain" [ref=e233]
+                - img "Hugging Face" [ref=e235]
+                - img "n8n" [ref=e237]
+                - img "Zapier" [ref=e239]
+                - img "ElevenLabs" [ref=e241]
+                - img "Blender" [ref=e243]
+                - img "FFmpeg" [ref=e245]
+                - img "PyTorch" [ref=e247]
+                - img "CUDA" [ref=e249]
+                - img "LaTeX" [ref=e251]
+              - paragraph [ref=e253]: Drag it
+            - generic [ref=e255]:
+              - generic [ref=e256]:
+                - heading [level=3] [ref=e257]:
+                  - button "Languages" [ref=e258] [cursor=pointer]
+                - list [ref=e259]:
+                  - listitem [ref=e260]:
+                    - generic [ref=e261]: Python
+                  - listitem [ref=e262]:
+                    - generic [ref=e263]: TypeScript
+                  - listitem [ref=e264]:
+                    - generic [ref=e265]: JavaScript
+                  - listitem [ref=e266]:
+                    - generic [ref=e267]: Java
+                  - listitem [ref=e268]:
+                    - generic [ref=e269]: Kotlin
+                  - listitem [ref=e270]:
+                    - generic [ref=e271]: SQL
+              - generic [ref=e272]:
+                - heading [level=3] [ref=e273]:
+                  - button "Web, mobile and motion" [ref=e274] [cursor=pointer]
+                - list [ref=e275]:
+                  - listitem [ref=e276]:
+                    - generic [ref=e277]: Next.js
+                  - listitem [ref=e278]:
+                    - generic [ref=e279]: React
+                  - listitem [ref=e280]:
+                    - generic [ref=e281]: Tailwind CSS
+                  - listitem [ref=e282]:
+                    - generic [ref=e283]: Node.js
+                  - listitem [ref=e284]:
+                    - generic [ref=e285]: GSAP
+                  - listitem [ref=e286]:
+                    - generic [ref=e287]: Three.js
+                  - listitem [ref=e288]:
+                    - generic [ref=e289]: Expo
+                  - listitem [ref=e290]:
+                    - generic [ref=e291]: React Native
+              - generic [ref=e292]:
+                - heading [level=3] [ref=e293]:
+                  - button "Data and infrastructure" [ref=e294] [cursor=pointer]
+                - list [ref=e295]:
+                  - listitem [ref=e296]:
+                    - generic [ref=e297]: PostgreSQL
+                  - listitem [ref=e298]:
+                    - generic [ref=e299]: Drizzle
+                  - listitem [ref=e300]:
+                    - generic [ref=e301]: Docker
+                  - listitem [ref=e302]:
+                    - generic [ref=e303]: Vercel
+                  - listitem [ref=e304]:
+                    - generic [ref=e305]: Git
+                  - listitem [ref=e306]:
+                    - generic [ref=e307]: Cloudflare
+                  - listitem [ref=e308]:
+                    - generic [ref=e309]: Supabase
+                  - listitem [ref=e310]:
+                    - generic [ref=e311]: Playwright
+              - generic [ref=e312]:
+                - heading [level=3] [ref=e313]:
+                  - button "AI and automation" [ref=e314] [cursor=pointer]
+                - list [ref=e315]:
+                  - listitem [ref=e316]:
+                    - generic [ref=e317]: Claude Code
+                  - listitem [ref=e318]:
+                    - generic [ref=e319]: Codex
+                  - listitem [ref=e320]:
+                    - generic [ref=e321]: Gemini
+                  - listitem [ref=e322]:
+                    - generic [ref=e323]: MCP
+                  - listitem [ref=e324]:
+                    - generic [ref=e325]: LangChain
+                  - listitem [ref=e326]:
+                    - generic [ref=e327]: Hugging Face
+                  - listitem [ref=e328]:
+                    - generic [ref=e329]: n8n
+                  - listitem [ref=e330]:
+                    - generic [ref=e331]: Zapier
+                  - listitem [ref=e332]:
+                    - generic [ref=e333]: JEV
+                  - listitem [ref=e334]:
+                    - generic [ref=e335]: Fish Audio
+              - generic [ref=e336]:
+                - heading [level=3] [ref=e337]:
+                  - button "Media and 3D" [ref=e338] [cursor=pointer]
+                - list [ref=e339]:
+                  - listitem [ref=e340]:
+                    - generic [ref=e341]: ElevenLabs
+                  - listitem [ref=e342]:
+                    - generic [ref=e343]: Higgsfield
+                  - listitem [ref=e344]:
+                    - generic [ref=e345]: Remotion
+                  - listitem [ref=e346]:
+                    - generic [ref=e347]: HyperFrames
+                  - listitem [ref=e348]:
+                    - generic [ref=e349]: Blender
+                  - listitem [ref=e350]:
+                    - generic [ref=e351]: FFmpeg
+                  - listitem [ref=e352]:
+                    - generic [ref=e353]: Kokoro
+              - generic [ref=e354]:
+                - heading [level=3] [ref=e355]:
+                  - button "ML and research" [ref=e356] [cursor=pointer]
+                - list [ref=e357]:
+                  - listitem [ref=e358]:
+                    - generic [ref=e359]: PyTorch
+                  - listitem [ref=e360]:
+                    - generic [ref=e361]: CUDA
+                  - listitem [ref=e362]:
+                    - generic [ref=e363]: LaTeX
+      - region [ref=e365]:
+        - generic [ref=e367]:
+          - generic [ref=e368]:
+            - heading "What I'll build you" [level=2] [ref=e369]:
+              - generic [ref=e370]: What I'll
+              - generic [ref=e371]: build you
+            - tablist "Services" [ref=e372]:
+              - generic [ref=e373]:
+                - tab "Websites" [selected] [ref=e374] [cursor=pointer]
+                - paragraph [ref=e376]: Fast sites that look designed. I do the design, the build, the motion and the launch.
+              - tab "Internal tools" [ref=e378] [cursor=pointer]
+              - tab "Automation" [ref=e381] [cursor=pointer]
+              - tab "Dealership operations" [ref=e384] [cursor=pointer]
+            - link "Tell me what you need" [ref=e386] [cursor=pointer]:
+              - /url: "#contact"
+          - tabpanel "Websites" [ref=e389]:
+            - generic "Websites" [ref=e391]
+      - region [ref=e392]:
+        - generic [ref=e393]:
+          - heading "How I work" [level=2] [ref=e395]
+          - generic [ref=e396]:
+            - generic [ref=e397]:
+              - generic [ref=e398]: "01"
+              - heading "Business first" [level=3] [ref=e399]
+              - paragraph [ref=e402]:
+                - generic [ref=e403]: I've sold the cars and run the office. I know what the software needs to fix.
+            - generic [ref=e405]:
+              - generic [ref=e406]: "02"
+              - heading "Built to be used" [level=3] [ref=e407]
+              - paragraph [ref=e410]:
+                - generic [ref=e411]: The factory team runs on my software every day. Seven dealerships have run on my inventory pipeline at once.
+            - generic [ref=e413]:
+              - generic [ref=e414]: "03"
+              - heading "Accountable end to end" [level=3] [ref=e415]
+              - paragraph [ref=e418]:
+                - generic [ref=e419]: I own the product and the operation behind it, from the first decision to the fix after launch.
+      - region [ref=e421]:
+        - generic [ref=e422]:
+          - heading "Info" [level=2] [ref=e424]
+          - generic [ref=e425]:
+            - generic [ref=e426]:
+              - generic "2028" [ref=e427]:
+                - generic [aria-hidden] [ref=e428]:
+                  - generic [ref=e429]: "2"
+                  - generic [ref=e430]: "0"
+                  - generic [ref=e431]: "2"
+                  - generic [ref=e432]: "8"
+              - paragraph [ref=e433]: University of Calgary / April
+              - paragraph [ref=e434]: I grew up in Dhaka and came to Calgary to study computer science. I graduate in April 2028. I co-founded Puzzled, which puts car dealerships' inventory online and handles the leads it brings in. In Dhaka, I'm the named successor at TotalTex, the trims factory my father built. I write the software both businesses run on, and I care how it looks. My other project is my E92, a 2008 BMW 335xi I've mostly built myself. I'm looking for a summer 2027 internship.
+            - generic [ref=e435]:
+              - generic [ref=e438]:
+                - heading "Now" [level=3] [ref=e440]:
+                  - generic [aria-hidden] [ref=e441]: "01"
+                  - text: Now
+                - list [ref=e442]:
+                  - listitem [ref=e443]: Co-founder, Puzzled, Calgary, 2024 to present
+                  - listitem [ref=e445]: Operations technology lead and named successor, TotalTex Industry Limited, Dhaka, 2026 to present
+                  - listitem [ref=e447]: Product and engineering lead, Handled AI (CPSC 598 capstone), September 2026 to April 2027
+                  - listitem [ref=e449]: Vice President of Operations, Bangladeshi Students' Society, University of Calgary
+                  - listitem [ref=e451]: "Looking for: summer 2027 internships"
+              - generic [ref=e453]:
+                - heading "Before" [level=3] [ref=e455]:
+                  - generic [aria-hidden] [ref=e456]: "02"
+                  - text: Before
+                - list [ref=e457]:
+                  - listitem [ref=e458]: Specialty finance marketing and sales, a Calgary dealership, May to August 2024
+                  - listitem [ref=e460]: Sales representative, Vector Marketing (CUTCO), May to December 2023
+                  - listitem [ref=e462]: Sales and inventory manager, Prime Autos Calgary, October 2022 to February 2023
+                  - listitem [ref=e464]: AMVIC-registered salesperson, earned at Prime Autos
+              - generic [ref=e466]:
+                - heading "School" [level=3] [ref=e468]:
+                  - generic [aria-hidden] [ref=e469]: "03"
+                  - text: School
+                - list [ref=e470]:
+                  - listitem [ref=e471]: BSc Computer Science, Faculty of Science, University of Calgary, expected April 2028
+                  - listitem [ref=e473]: Edexcel GCSE and International A Levels, Mastermind English Medium School, Dhaka, 2022
+              - generic [ref=e475]:
+                - heading "Off the clock" [level=3] [ref=e477]:
+                  - generic [aria-hidden] [ref=e478]: "04"
+                  - text: Off the clock
+                - list [ref=e479]:
+                  - listitem [ref=e480]: A 2008 BMW 335xi, six speed manual, BMW Individual Bernina Grey, mostly built by me
+                  - listitem [ref=e482]: "A photography portfolio for my brother Sadman: 117 frames, full keyboard navigation"
+      - generic [aria-hidden]:
+        - generic:
+          - generic:
+            - generic: Dhaka →
+            - generic: Calgary →
+          - generic:
+            - generic: Dhaka →
+            - generic: Calgary →
+          - generic:
+            - generic: Dhaka →
+            - generic: Calgary →
+      - region [ref=e484]:
+        - generic [ref=e485]:
+          - generic [aria-hidden]: N54
+          - generic [ref=e486]:
+            - generic [ref=e487]:
+              - generic:
+                - generic:
+                  - generic:
+                    - img "2008 BMW 335xi"
+              - heading "The E92" [level=2] [ref=e493]:
+                - generic [ref=e494]: The
+                - generic [ref=e495]: E92
+            - generic [ref=e496]:
+              - generic [ref=e497]:
+                - heading "2008 BMW 335xi" [level=3] [ref=e498]
+                - paragraph [ref=e499]: An all wheel drive, three pedal N54 coupe. BMW left a lot of power on the table, so I've been collecting it.
+                - paragraph [ref=e500]:
+                  - generic [ref=e502]: Bernina
+                  - generic [ref=e504]: Grey.
+                  - generic [ref=e506]: RB
+                  - generic [ref=e508]: twins.
+                  - generic [ref=e510]: Bad
+                  - generic [ref=e512]: intentions.
+              - generic [ref=e513]:
+                - generic [ref=e514]:
+                  - term [ref=e516]: Engine
+                  - definition [ref=e517]: Original N54 twin turbo six, RB Twos+ turbos
+                - generic [ref=e518]:
+                  - term [ref=e520]: Fuel
+                  - definition [ref=e521]: Walbro 450 lift pump, upgraded high pressure pump, Index 12 injectors
+                - generic [ref=e522]:
+                  - term [ref=e524]: Air
+                  - definition [ref=e525]: VRSF 7.5 inch intercooler and charge pipe, HKS blow off valve
+                - generic [ref=e526]:
+                  - term [ref=e528]: Tune
+                  - definition [ref=e529]: MHD flash, four maps. About 535 wheel horsepower on 93 pump gas, about 610 on E40 (tune estimates)
+                - generic [ref=e530]:
+                  - term [ref=e532]: Drive
+                  - definition [ref=e533]: Six speed manual, SPEC Stage 2+ clutch, xDrive with xDelete
+                - generic [ref=e534]:
+                  - term [ref=e536]: Chassis
+                  - definition [ref=e537]: ST XTA coilovers, M3 control arms, Hawk HP+ pads
+                - generic [ref=e538]:
+                  - term [ref=e540]: Wheels
+                  - definition [ref=e541]: BBS, 18 inch, Hankook Ventus RS4
+                - generic [ref=e542]:
+                  - term [ref=e544]: Body
+                  - definition [ref=e545]: M3 style bumper and skirts, carbon lip, grilles, mirror caps, diffuser, spoiler, skirt extensions and rear spats
+                - generic [ref=e546]:
+                  - term [ref=e548]: Inside
+                  - definition [ref=e549]: M3 wheel, M Performance shift knob, Logic 7
+      - region [ref=e550]:
+        - generic [ref=e551]:
+          - heading "Let's build something" [level=2] [ref=e554]:
+            - generic [ref=e556]: Let's build
+            - generic [ref=e558]: something
+          - paragraph [ref=e559]: Email is fastest. I answer everything.
+          - generic [ref=e560]:
+            - generic [ref=e561]:
+              - button "Copy email" [ref=e562] [cursor=pointer]:
+                - generic [ref=e563]: adnanshakib.business@gmail.com
+              - link "Open in mail app" [ref=e564] [cursor=pointer]:
+                - /url: mailto:adnanshakib.business@gmail.com
+            - generic [ref=e565]:
+              - link "LinkedIn" [ref=e566] [cursor=pointer]:
+                - /url: https://www.linkedin.com/in/adnanshakib/
+              - link "GitHub" [ref=e567] [cursor=pointer]:
+                - /url: https://github.com/addyrallxx
+              - link "WhatsApp" [ref=e568] [cursor=pointer]:
+                - /url: https://wa.me/15878941429
+            - paragraph [ref=e569]: Open to summer 2027 internships and freelance builds.
+        - generic [aria-hidden] [ref=e571]:
+          - generic: অ
+          - generic: ✦
+          - generic: "&"
+          - generic: "{ }"
+          - generic: ৳
+          - generic: A
+          - generic: S
+          - generic: →
+          - generic: ★
+          - generic: $
+        - generic "Adnan Shakib" [ref=e572]:
+          - generic [ref=e573]:
+            - generic [ref=e574]:
+              - generic [ref=e575]:
+                - heading "Navigate" [level=3] [ref=e576]
+                - list [ref=e577]:
+                  - listitem [ref=e578]:
+                    - link "Work" [ref=e579] [cursor=pointer]:
+                      - /url: /#work
+                      - generic [aria-hidden] [ref=e581]: "->"
+                  - listitem [ref=e582]:
+                    - link "School" [ref=e583] [cursor=pointer]:
+                      - /url: /school
+                      - generic [aria-hidden] [ref=e585]: "->"
+                  - listitem [ref=e586]:
+                    - link "Info" [ref=e587] [cursor=pointer]:
+                      - /url: /#info
+                      - generic [aria-hidden] [ref=e589]: "->"
+                  - listitem [ref=e590]:
+                    - link "Contact" [ref=e591] [cursor=pointer]:
+                      - /url: /#contact
+                      - generic [aria-hidden] [ref=e593]: "->"
+              - generic [ref=e594]:
+                - heading "Connect" [level=3] [ref=e595]
+                - list [ref=e596]:
+                  - listitem [ref=e597]:
+                    - link "adnanshakib.business@gmail.com" [ref=e598] [cursor=pointer]:
+                      - /url: mailto:adnanshakib.business@gmail.com
+                      - generic [aria-hidden] [ref=e600]: "->"
+                  - listitem [ref=e601]:
+                    - link "LinkedIn" [ref=e602] [cursor=pointer]:
+                      - /url: https://www.linkedin.com/in/adnanshakib/
+                      - generic [aria-hidden] [ref=e604]: "->"
+                  - listitem [ref=e605]:
+                    - link "GitHub" [ref=e606] [cursor=pointer]:
+                      - /url: https://github.com/addyrallxx
+                      - generic [aria-hidden] [ref=e608]: "->"
+                  - listitem [ref=e609]:
+                    - link "WhatsApp" [ref=e610] [cursor=pointer]:
+                      - /url: https://wa.me/15878941429
+                      - generic [aria-hidden] [ref=e612]: "->"
+              - generic [ref=e613]:
+                - heading "Local time" [level=3] [ref=e614]
+                - generic [ref=e615]:
+                  - generic [ref=e616]:
+                    - timer "Calgary" [ref=e617]
+                    - timer "Dhaka" [ref=e636]
+                  - paragraph [ref=e655]:
+                    - generic [ref=e657]: Open to summer 2027 internships
+            - generic [ref=e658]:
+              - group [ref=e659]:
+                - generic "Credits and licences" [ref=e660] [cursor=pointer]
+              - generic [ref=e663]:
+                - group [ref=e664]:
+                  - generic "Privacy" [ref=e665] [cursor=pointer]
+                - group [ref=e668]:
+                  - generic "Terms" [ref=e669] [cursor=pointer]
+            - generic [ref=e673]: Adnan Shakib
+            - generic [ref=e674]:
+              - generic [ref=e675]: © 2026 Adnan Shakib
+              - generic [ref=e676]: Made in Calgary
+              - button "Back to top" [ref=e677] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=e683] [cursor=pointer]

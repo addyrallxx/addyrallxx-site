@@ -34,8 +34,8 @@ export function E92() {
           <div className="car-photo">
             <div className="car-slide car-slide-profile"><div className="car-slide-inner">
               <picture className="car-picture">
-                <source srcSet="/e92/v2/profile-small.webp 1600w, /e92/v2/profile.webp 3024w" sizes="100vw" type="image/webp" />
-                <img src="/e92/v2/profile.jpg" width={3024} height={1701} alt={CAR.title} decoding="async" loading="eager" />
+                <source srcSet="/e92/hero-v2.webp" type="image/webp" />
+                <img src="/e92/hero-v2.webp" width={2880} height={1620} alt={CAR.title} decoding="async" loading="eager" />
               </picture>
             </div></div>
             <span className="m-stripe e92-stripe" aria-hidden="true">

@@ -5,7 +5,6 @@ import * as THREE from "three";
 import { gsap } from "gsap";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { ROOM } from "@/lib/content";
 import { ROOM_CAMERAS, ROOM_HOTSPOTS, type RoomCamera, type RoomHotspotId, type Vec3 } from "@/lib/room/manifest";
 import { buildE92, buildLights, buildNotebook, buildPc, buildShell, buildTotaltex, PAL } from "./greybox";
 import { createWindowLayer } from "./window-layer";
@@ -41,21 +40,22 @@ type Rig = { px: number; py: number; pz: number; tx: number; ty: number; tz: num
 type Cam = { pos: Vec3; target: Vec3; fov: number };
 const NB_TARGET: Vec3 = [0.41, 0.76, 0.53];
 
-// v2 layout positions (backlog 1, 2, 10) until lib/room/manifest.ts is updated by the owner.
-const E92_DESK_POS = { x: 0.10, z: 0.34, rotY: -0.95, scaleMul: 2.56, steerRad: (18 * Math.PI) / 180 };
-const TABLET_SHELF_POS = { x: 0.80, z: 0.14, rotY: -0.18 };
+// v2/v4 layout positions (backlog r4) until lib/room/manifest.ts is updated by the owner.
+const E92_DESK_POS = { x: 0.08, z: 0.36, rotY: -0.95, scaleMul: 2.05, steerRad: (18 * Math.PI) / 180 };
+const TABLET_SHELF_POS = { x: 1.56, z: 0.14, rotY: -0.22 };
 const NOTEBOOK_DESK_POS = { x: 0.41, z: 0.53 };
 const MAT_DESK_POS = { x: 0.82, z: 0.50 };
 const KB_DESK_POS = { x: 0.72, z: 0.51 };
 const MOUSE_DESK_POS = { x: 1.08, z: 0.51 };
 const V2_HOTSPOT_ANCHORS: Partial<Record<RoomHotspotId, Vec3>> = {
-  e92: [E92_DESK_POS.x, 0.90, E92_DESK_POS.z],
+  e92: [E92_DESK_POS.x, 0.88, E92_DESK_POS.z],
   fittrack: [TABLET_SHELF_POS.x, 1.74, TABLET_SHELF_POS.z],
   notebook: [NOTEBOOK_DESK_POS.x, 0.86, NOTEBOOK_DESK_POS.z],
 };
 const V2_CAMERA_OVERRIDES: Partial<Record<RoomHotspotId, RoomCamera>> = {
-  e92: { pos: [-0.08, 1.05, 1.02], target: [E92_DESK_POS.x, 0.84, E92_DESK_POS.z], fov: 38 },
-  fittrack: { pos: [0.76, 1.66, 0.90], target: [TABLET_SHELF_POS.x, 1.66, TABLET_SHELF_POS.z], fov: 38 },
+  // Shift target slightly right so the E92 stays in the left half, opposite the right-side card.
+  e92: { pos: [-0.02, 1.04, 1.06], target: [E92_DESK_POS.x + 0.14, 0.83, E92_DESK_POS.z], fov: 38 },
+  fittrack: { pos: [1.50, 1.66, 0.90], target: [TABLET_SHELF_POS.x, 1.66, TABLET_SHELF_POS.z], fov: 38 },
   notebook: { pos: [0.41, 1.24, 1.04], target: [NOTEBOOK_DESK_POS.x, 0.76, NOTEBOOK_DESK_POS.z], fov: 40 },
 };
 
@@ -299,27 +299,122 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     });
   };
 
-  // Monitor screen: Meridian readout on a canvas, one value changes every 6 to 9 s.
+  // Monitor screen: OLED Claude Code style chat box + blinking caret + cycling prompt + macOS dock wave.
   const mc = document.createElement("canvas");
   const monitorScale = o.lowPower ? 1 : 2;
   mc.width = 1024 * monitorScale; mc.height = 430 * monitorScale;
   const mx = mc.getContext("2d")!;
-  const vals = [412, 87, 236, 905];
-  let hot = -1;
-  const drawMonitor = () => {
-    mx.setTransform(monitorScale, 0, 0, monitorScale, 0, 0);
-    mx.fillStyle = "#000"; mx.fillRect(0, 0, 1024, 430); // OLED: true black, unlit pixels
-    mx.lineWidth = 7; mx.strokeStyle = "#DF855D"; mx.beginPath(); mx.arc(160, 215, 84, 0.3, 5.6); mx.stroke();
-    mx.lineWidth = 2; mx.strokeStyle = "rgba(190,207,212,0.5)"; mx.beginPath(); mx.arc(160, 215, 112, 0, 6.3); mx.stroke();
-    mx.fillStyle = "#BECFD4"; mx.font = "600 38px sans-serif"; mx.fillText(ROOM.cards.monitor.kicker, 300, 110);
-    for (let i = 0; i < 5; i++) {
-      mx.fillStyle = "rgba(190,207,212,0.16)"; mx.fillRect(300, 150 + i * 44, 330, 10);
-      mx.fillStyle = i === 2 ? "#DF855D" : "rgba(190,207,212,0.7)"; mx.fillRect(300, 150 + i * 44, 60 + ((vals[i % 4] * (i + 3)) % 250), 10);
-    }
-    mx.font = "500 46px monospace";
-    vals.forEach((v, i) => { mx.fillStyle = i === hot ? "#DF855D" : "#BECFD4"; mx.fillText(String(v).padStart(3, "0"), 740, 130 + i * 70); });
+  const MON_PROMPTS = [
+    "Show me how Puzzled grew to 20k users",
+    "Walk through the TotalTex Ops platform",
+    "Tell me about the Bernina Grey E92",
+  ];
+  const rrect = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   };
-  drawMonitor();
+  const drawDockGlyph = (c: CanvasRenderingContext2D, kind: string, cx: number, cy: number, s: number) => {
+    c.save(); c.translate(cx, cy);
+    if (kind === "claude") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#1F1714"; c.fill();
+      c.strokeStyle = "#DF855D"; c.lineWidth = s * 0.08; c.lineCap = "round";
+      for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; c.beginPath(); c.moveTo(Math.cos(a) * s * 0.07, Math.sin(a) * s * 0.07); c.lineTo(Math.cos(a) * s * 0.29, Math.sin(a) * s * 0.29); c.stroke(); }
+    } else if (kind === "codex") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#0F2622"; c.fill();
+      c.strokeStyle = "#34C4A4"; c.lineWidth = s * 0.08; c.lineCap = "round"; c.lineJoin = "round";
+      c.beginPath(); c.moveTo(-s * 0.24, -s * 0.14); c.lineTo(-s * 0.05, 0); c.lineTo(-s * 0.24, s * 0.14); c.stroke();
+      c.beginPath(); c.moveTo(s * 0.03, s * 0.15); c.lineTo(s * 0.25, s * 0.15); c.stroke();
+    } else if (kind === "gemini") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#161B31"; c.fill();
+      const g = c.createLinearGradient(-s * 0.3, -s * 0.3, s * 0.3, s * 0.3);
+      g.addColorStop(0, "#6E8BFF"); g.addColorStop(1, "#A879FF");
+      c.fillStyle = g; c.beginPath();
+      c.moveTo(0, -s * 0.3); c.quadraticCurveTo(s * 0.06, -s * 0.06, s * 0.3, 0);
+      c.quadraticCurveTo(s * 0.06, s * 0.06, 0, s * 0.3); c.quadraticCurveTo(-s * 0.06, s * 0.06, -s * 0.3, 0);
+      c.quadraticCurveTo(-s * 0.06, -s * 0.06, 0, -s * 0.3); c.fill();
+    } else if (kind === "muse") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#2A1F10"; c.fill();
+      c.fillStyle = "#E8A849";
+      [-0.2, -0.065, 0.065, 0.2].forEach((ox, idx) => { const h = (idx === 1 || idx === 2 ? 0.42 : 0.24) * s; rrect(c, ox * s - s * 0.04, -h / 2, s * 0.08, h, s * 0.04); c.fill(); });
+    } else if (kind === "blender") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#261A10"; c.fill();
+      c.strokeStyle = "#E87D0D"; c.lineWidth = s * 0.1; c.beginPath(); c.arc(0, s * 0.04, s * 0.22, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.moveTo(-s * 0.29, -s * 0.12); c.lineTo(-s * 0.08, -s * 0.08); c.stroke();
+      c.fillStyle = "#3B82F6"; c.beginPath(); c.arc(0, s * 0.04, s * 0.09, 0, Math.PI * 2); c.fill();
+    } else if (kind === "figma") {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#1B1B20"; c.fill();
+      const ps = s * 0.18;
+      c.fillStyle = "#F24E1E"; c.beginPath(); c.arc(-ps * 0.55, -ps * 1.1, ps * 0.55, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#FF7262"; c.beginPath(); c.arc(ps * 0.55, -ps * 1.1, ps * 0.55, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#A259FF"; c.beginPath(); c.arc(-ps * 0.55, 0, ps * 0.55, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#1ABCFE"; c.beginPath(); c.arc(ps * 0.55, 0, ps * 0.55, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#0ACF83"; c.beginPath(); c.arc(-ps * 0.55, ps * 1.1, ps * 0.55, 0, Math.PI * 2); c.fill();
+    } else {
+      rrect(c, -s / 2, -s / 2, s, s, s * 0.24); c.fillStyle = "#122138"; c.fill();
+      c.strokeStyle = "#3B82F6"; c.lineWidth = s * 0.1; c.lineCap = "round"; c.lineJoin = "round";
+      c.beginPath(); c.moveTo(-s * 0.12, -s * 0.2); c.lineTo(s * 0.2, 0); c.lineTo(-s * 0.12, s * 0.2); c.stroke();
+      c.strokeStyle = "#60A5FA"; c.beginPath(); c.moveTo(-s * 0.25, -s * 0.1); c.lineTo(-s * 0.04, 0); c.lineTo(-s * 0.25, s * 0.1); c.stroke();
+    }
+    c.restore();
+  };
+  const DOCK_APPS = ["claude", "codex", "gemini", "muse", "blender", "figma", "code"];
+  const drawMonitor = (timeSec = 0) => {
+    mx.setTransform(monitorScale, 0, 0, monitorScale, 0, 0);
+    mx.fillStyle = "#000000"; mx.fillRect(0, 0, 1024, 430); // OLED: true black, unlit pixels
+
+    // Subtle top window indicator line.
+    mx.fillStyle = "rgba(190,207,212,0.28)";
+    mx.beginPath(); mx.arc(38, 28, 5, 0, Math.PI * 2); mx.arc(58, 28, 5, 0, Math.PI * 2); mx.arc(78, 28, 5, 0, Math.PI * 2); mx.fill();
+
+    // Centred headline: "Dive into my work" with blinking copper caret.
+    const headline = "Dive into my work";
+    mx.font = "600 44px sans-serif"; mx.textAlign = "center"; mx.textBaseline = "middle";
+    mx.fillStyle = "#F3F4F2";
+    mx.fillText(headline, 504, 118);
+    const hw = mx.measureText(headline).width;
+    if (Math.floor(timeSec * 1.8) % 2 === 0) {
+      mx.fillStyle = "#DF855D";
+      mx.fillRect(504 + hw / 2 + 10, 96, 4, 44);
+    }
+
+    // Claude Code style centred chat input box.
+    const bx = 222, by = 166, bw = 580, bh = 86;
+    rrect(mx, bx, by, bw, bh, 18);
+    mx.fillStyle = "#0E0E12"; mx.fill();
+    mx.strokeStyle = "rgba(190,207,212,0.18)"; mx.lineWidth = 1.5; mx.stroke();
+
+    // Cycling typed placeholder prompt inside the box.
+    const cycle = timeSec / 4.8;
+    const pIdx = Math.floor(cycle) % MON_PROMPTS.length;
+    const phase = cycle - Math.floor(cycle);
+    const full = MON_PROMPTS[pIdx];
+    const shownLen = phase < 0.72 ? Math.max(1, Math.floor((phase / 0.55) * full.length)) : Math.max(0, Math.floor(((1 - phase) / 0.28) * full.length));
+    const typed = full.slice(0, Math.min(full.length, shownLen));
+    mx.font = "400 22px monospace"; mx.textAlign = "left"; mx.textBaseline = "middle";
+    mx.fillStyle = "rgba(190,207,212,0.86)";
+    mx.fillText(typed, bx + 26, by + bh / 2);
+
+    // Copper send button on the right side of the chat box.
+    rrect(mx, bx + bw - 56, by + 21, 42, 42, 12);
+    mx.fillStyle = "#DF855D"; mx.fill();
+    mx.strokeStyle = "#111114"; mx.lineWidth = 3; mx.lineCap = "round"; mx.lineJoin = "round";
+    mx.beginPath(); mx.moveTo(bx + bw - 35, by + 51); mx.lineTo(bx + bw - 35, by + 33);
+    mx.moveTo(bx + bw - 43, by + 40); mx.lineTo(bx + bw - 35, by + 32); mx.lineTo(bx + bw - 27, by + 40); mx.stroke();
+
+    // Big macOS-style dock with slow magnify wave across colour icons.
+    const dockW = 540, dockH = 74, dx = (1024 - dockW) / 2, dy = 330;
+    rrect(mx, dx, dy, dockW, dockH, 22);
+    mx.fillStyle = "rgba(28,28,34,0.88)"; mx.fill();
+    mx.strokeStyle = "rgba(190,207,212,0.16)"; mx.lineWidth = 1.25; mx.stroke();
+    const gap = 70, startX = 512 - ((DOCK_APPS.length - 1) * gap) / 2;
+    DOCK_APPS.forEach((kind, i) => {
+      const wave = 0.5 + 0.5 * Math.sin(timeSec * 1.25 - i * 0.72);
+      const sz = 46 + wave * 13;
+      const lift = wave * 8;
+      drawDockGlyph(mx, kind, startX + i * gap, dy + dockH / 2 - lift, sz);
+    });
+  };
+  drawMonitor(0);
   const monitorTex = new THREE.CanvasTexture(mc);
   monitorTex.colorSpace = THREE.SRGBColorSpace;
   monitorTex.anisotropy = 8;
@@ -362,7 +457,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       pcM.needsUpdate = true;
     }
     const loader = new THREE.TextureLoader();
-    const imgs: [string, string][] = [["screen_phone", "/handled/handled-home.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"], ["screen_puzzled", "/puzzled/poster.webp"]];
+    const imgs: [string, string][] = [["screen_phone", "/work-media/handled-shot-1.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"], ["screen_puzzled", "/puzzled/poster.webp"]];
     await Promise.allSettled(imgs.map(async ([name, url]) => {
       const material = screenMats.get(name);
       if (material) setScreenImage(material as THREE.MeshBasicMaterial, await loader.loadAsync(url));
@@ -428,29 +523,33 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   let visible = o.isVisible();
   const apply = () => {
     const amt = focusId ? 0.25 : 1;
-    const px = rig.px + par.x * 0.07 * amt, py = rig.py + par.y * 0.03 * amt - scroll * 0.1;
+    // Cut pointer parallax to ~1/3 (max 2.5 cm x, 1 cm y, 0.7 deg yaw).
+    const offX = par.x * 0.025 * amt, offY = par.y * 0.01 * amt;
+    const px = rig.px + offX, py = rig.py + offY - scroll * 0.1;
     const tx = rig.tx + (NB_TARGET[0] - rig.tx) * scroll * 0.9, ty = rig.ty + (NB_TARGET[1] - rig.ty) * scroll * 0.9, tz = rig.tz + (NB_TARGET[2] - rig.tz) * scroll * 0.9;
-    const yaw = par.x * 0.035 * amt; // 2 degrees
+    const yaw = par.x * 0.0122 * amt; // 0.7 degrees
     const dx = tx - px, dz = tz - rig.pz, c = Math.cos(yaw), s = Math.sin(yaw);
     camera.position.set(px, py, rig.pz);
     camera.lookAt(px + dx * c + dz * s, ty, rig.pz - dx * s + dz * c);
     if (camera.fov !== rig.fov) { camera.fov = rig.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     // Subtle camera-coupled parallax on the frosted hero facts panel (zero React state).
-    host.style.setProperty("--facts-px", (par.x * 8 * amt).toFixed(2) + "px");
-    host.style.setProperty("--facts-py", (-par.y * 4 * amt).toFixed(2) + "px");
+    host.style.setProperty("--facts-px", (par.x * 3 * amt).toFixed(2) + "px");
+    host.style.setProperty("--facts-py", (-par.y * 1.5 * amt).toFixed(2) + "px");
   };
 
   // Idle life: fans, RGB travelling waves (copper/violet/teal/magenta), hang tag sway, screens, backdrop.
   const tmpC = new THREE.Color();
   const TAG_AMP = (2 * Math.PI) / 180;
   const TAG_OMEGA = (Math.PI * 2) / 3.5;
-  let monTimer = 6;
+  let monTimer = 0.066;
+  let pcTimer = 6;
   let t = 0;
   const idle = (dt: number) => {
     t += dt;
     if (wake < 1 && document.documentElement.dataset.intro !== "running") { wake = Math.min(1, wake + dt / 2); setWake(wake * wake); }
-    win.update(dt, t, par.x, par.y);
+    const amt = focusId ? 0.25 : 1;
+    win.update(dt, t, par.x * 0.025 * amt, par.y * 0.01 * amt);
     if (o.lowPower) return;
     for (let i = 0; i < fans.length; i++) {
       const f = fans[i];
@@ -475,10 +574,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     }
     monTimer -= dt;
     if (monTimer <= 0) {
-      monTimer = 6 + Math.random() * 3;
-      hot = Math.floor(Math.random() * 4);
-      vals[hot] = Math.floor(Math.random() * 999);
-      drawMonitor(); monitorTex.needsUpdate = true;
+      monTimer = 0.066;
+      drawMonitor(t); monitorTex.needsUpdate = true;
+    }
+    pcTimer -= dt;
+    if (pcTimer <= 0) {
+      pcTimer = 6 + Math.random() * 3;
       cpuTemp = 36 + Math.floor(Math.random() * 9);
       drawPcScreen(); pcScreenTex.needsUpdate = true;
     }
@@ -522,7 +623,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     if (last && now - last < 1000 / 60 - .6) { raf = requestAnimationFrame(run); return; }
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
-    const k = 1 - Math.exp(-dt / 0.12);
+    const k = 1 - Math.exp(-dt / 0.24); // ~600 ms settle damping
     const moving = Math.abs(pt.x - par.x) + Math.abs(pt.y - par.y) > .002;
     if (moving) { par.x += (pt.x - par.x) * k; par.y += (pt.y - par.y) * k; dirty = true; }
     idle(dt);
@@ -629,9 +730,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
     }
 
-    // Second shelf props (design books + framed Handled print).
-    if (!shelfProps) {
-      shelfProps = buildShelfProps(shelfLowerTop, "/handled/handled-home.webp");
+    // Procedural fallback only when shelfprops.glb is absent.
+    if (!pieces.shelfprops && !shelfProps) {
+      shelfProps = buildShelfProps(shelfLowerTop, "/work-media/handled-shot-1.webp");
       scene.add(shelfProps);
     }
 
@@ -699,6 +800,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         box.setFromObject(chairNode);
         chairNode.position.set(cx - (box.min.x + box.max.x) / 2, -box.min.y, cz - (box.min.z + box.max.z) / 2);
       }
+      // Position the real TotalTex 2027 hardcover notebook from deskkit v2 on top of the mat.
+      const nbNode = dkKit.getObjectByName("notebook");
+      if (nbNode) {
+        nbNode.position.set(0, 0, 0); nbNode.updateMatrixWorld(true);
+        box.setFromObject(nbNode);
+        nbNode.position.set(NOTEBOOK_DESK_POS.x - (box.min.x + box.max.x) / 2, matTop - box.min.y, NOTEBOOK_DESK_POS.z - (box.min.z + box.max.z) / 2);
+      }
       const oldPlant = shell?.getObjectByName("WindowPlant");
       const plantNode = dkKit.getObjectByName("plant");
       if (plantNode) {
@@ -715,7 +823,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
     }
 
-    if (pieces.totaltex) pieces.totaltex.position.set(0.3, shelfTop, 0.12);
+    if (pieces.totaltex) pieces.totaltex.position.set(0.65, shelfLowerTop, 0.14);
+    if (pieces.shelfprops) pieces.shelfprops.position.set(0.55, shelfTop, 0.13);
     if (pieces.pc) pieces.pc.position.set(1.6, deskTop, 0.3);
     if (pieces.notebook) {
       pieces.notebook.position.set(NOTEBOOK_DESK_POS.x, matTop, NOTEBOOK_DESK_POS.z);
@@ -751,10 +860,33 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         box.setFromObject(n);
         if (box.isEmpty()) return;
         const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.85 }));
-        const d = Math.max(sz.x, sz.y, sz.z) * 2.2;
-        sp.scale.setScalar(d / ws);
-        halos.add(sp); sp.position.copy(e.worldToLocal(c));
+        // In e92 v5 all 4 rings are joined into one angel_eyes mesh; emit two balanced halos (left & right).
+        const addHalo = (worldPt: THREE.Vector3, dia: number) => {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.85 }));
+          sp.scale.setScalar(dia / ws);
+          halos.add(sp); sp.position.copy(e.worldToLocal(worldPt));
+        };
+        const span = Math.max(sz.x, sz.z);
+        if (span > sz.y * 2.5) {
+          const lbox = new THREE.Box3();
+          e.updateMatrixWorld(true);
+          const geo = (n as THREE.Mesh).geometry;
+          if (geo) {
+            geo.computeBoundingBox();
+            if (geo.boundingBox) lbox.copy(geo.boundingBox);
+          }
+          if (!lbox.isEmpty()) {
+            const lc = lbox.getCenter(new THREE.Vector3()), ls = lbox.getSize(new THREE.Vector3());
+            const pL = new THREE.Vector3(lbox.min.x + ls.x * 0.18, lc.y, lc.z).applyMatrix4(n.matrixWorld);
+            const pR = new THREE.Vector3(lbox.max.x - ls.x * 0.18, lc.y, lc.z).applyMatrix4(n.matrixWorld);
+            addHalo(pL, Math.max(sz.y * 2.6, 0.04));
+            addHalo(pR, Math.max(sz.y * 2.6, 0.04));
+          } else {
+            addHalo(c, Math.max(sz.x, sz.y, sz.z) * 0.9);
+          }
+        } else {
+          addHalo(c, Math.max(sz.x, sz.y, sz.z) * 2.2);
+        }
       });
       e.add(halos);
     }
@@ -773,7 +905,15 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const install = (name: string, root: THREE.Object3D) => {
     root.name = name === "room" ? "room" : name;
     const ids = ROOM_HOTSPOTS.map(x => x.id as string);
+    // Shell nodes replaced by deskkit v2 (deskkit/report-v2.md).
+    const HIDE_SHELL = new Set([
+      "DeskAccessories", "DeskAccessoriesMesh",
+      "DeskLamp", "DeskLampMesh", "Desk diffuser",
+      "GamingChair", "GamingChairMesh",
+      "WindowPlant", "WindowPlantMesh",
+    ]);
     root.traverse(n => {
+      if (name === "room" && HIDE_SHELL.has(n.name)) { n.visible = false; return; }
       const id = ids.find(i => n.name === i || n.name === "obj_" + i);
       if (id) n.userData.hs = id;
       const hs = n.name.startsWith("hs_") ? n.name.slice(3) : "";
@@ -814,14 +954,19 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (shell) { scene.remove(shell); disposeTree(shell); }
       shell = root;
     } else if (name === "totaltex") {
-      // Stand with the 5 cones stays on the upper shelf; remove desk_cone and copper thread (backlog 1).
+      // Lower shelf TotalTex product set; hide desk_cone and copper thread (backlog r4).
       root.userData.hs = "totaltex";
       root.getObjectByName("cone_copper")?.removeFromParent();
       root.getObjectByName("thread_tail")?.removeFromParent();
       root.getObjectByName("desk_cone")?.removeFromParent();
-      root.position.set(0.3, shelfTop, 0.12);
+      root.position.set(0.65, shelfLowerTop, 0.14);
       const old = pieces.totaltex; if (old) { scene.remove(old); disposeTree(old); }
       pieces.totaltex = root;
+    } else if (name === "shelfprops") {
+      // Upper shelf achievements, hobbies and skills (totaltex/report-v4.md).
+      root.position.set(0.55, shelfTop, 0.13);
+      const old = pieces.shelfprops; if (old) { scene.remove(old); disposeTree(old); }
+      pieces.shelfprops = root;
     } else if (name === "lightbar") {
       // Monitor top light bar: emissive strip is driven by setWake; never a hotspot.
       lbMats.length = 0;
@@ -829,6 +974,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const old = pieces.lightbar; if (old) { scene.remove(old); disposeTree(old); }
       pieces.lightbar = root;
     } else if (name === "deskkit") {
+      // Remove the greybox placeholder notebook now that deskkit v2 supplies the real TotalTex 2027 notebook.
+      if (pieces.notebook) { scene.remove(pieces.notebook); disposeTree(pieces.notebook); pieces.notebook = undefined; }
       // Clone rgb_keys per column key_c00..key_c15 so the keyboard wave animates left to right (1.6 s period).
       root.traverse(n => {
         if (/^key_c\d{2}$/.test(n.name)) {
@@ -864,8 +1011,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   if (decodingRooms++ === 0 && MeshoptDecoder.supported) {
     try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
   }
-  const names = ["room", "totaltex", "e92", "pc", "notebook", "deskkit", "lightbar"].filter(has);
-  const loads = names.map(name => fetch("/room/opt/" + name + ".glb", { priority: o.lowPower ? "low" : "auto" })
+  const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar"].filter(has);
+  // totaltex and shelfprops in /room/opt/ are Draco-compressed; load their uncompressed WebP GLBs from /room/.
+  const UNOPT_GLBS = new Set(["totaltex", "shelfprops"]);
+  const glbUrl = (name: string) => UNOPT_GLBS.has(name) ? `/room/${name}.glb` : `/room/opt/${name}.glb`;
+  const loads = names.map(name => fetch(glbUrl(name), { priority: o.lowPower ? "low" : "auto" })
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));
   const backdrop = win.loadRealBackdrop(invalidate);
   for (const [index, name] of names.entries()) {
@@ -874,7 +1024,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (!bytes) continue;
       await yieldFrame();
       const parseStart = performance.now();
-      const parsing = loader.parseAsync(bytes, "/room/opt/");
+      const parsing = loader.parseAsync(bytes, UNOPT_GLBS.has(name) ? "/room/" : "/room/opt/");
       performance.measure("room:gltf-submit", { start: parseStart });
       const g = await parsing;
       await yieldFrame();

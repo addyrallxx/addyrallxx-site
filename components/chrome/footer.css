@@ -299,10 +299,6 @@
     outline-offset: 4px;
   }
 
-  /* Fixed clocks and availability would duplicate the footer's own: fade them while the footer is in view. */
-  html .chrome-bottom { transition: opacity 320ms var(--ease-out), visibility 0s linear 0s; }
-  html[data-footer-view="true"] .chrome-bottom { opacity: 0; visibility: hidden !important; pointer-events: none; transition: opacity 320ms var(--ease-out), visibility 0s linear 320ms; }
-
   @media (max-width: 900px) {
     .rich-footer-col--nav { grid-column: 1 / 7; }
     .rich-footer-col--connect { grid-column: 7 / 13; }

@@ -5,7 +5,7 @@
   /* --k scales the 768px rotated three-card spread to fit narrower desktops. */
   .fan-composition { --k: 1; position: relative; flex: none; width: calc(768px * var(--k)); height: calc(360px * var(--k)); display: grid; place-items: center; }
   .card-fan { --p: 1; --cw: 232px; --ch: 304px; position: relative; width: var(--cw); height: var(--ch); transform: scale(var(--k)); }
-  .fan-card { position: absolute; inset: 0; border-radius: 12px; background: #2D2C33; will-change: transform; transform: translate(calc(var(--x) * var(--p)), calc(var(--y) * var(--p))) rotate(calc((var(--r0) + (var(--r1) - var(--r0)) * var(--p)) * 1deg)); box-shadow: 0 18px 36px -22px rgb(36 35 41 / .55); }
+  .fan-card { position: absolute; inset: 0; border-radius: 12px; background: #2D2C33; will-change: transform; transform: translate3d(calc(var(--x) * var(--p)), calc(var(--y) * var(--p)), 0) rotate(calc((var(--r0) + (var(--r1) - var(--r0)) * var(--p)) * 1deg)) scale(calc(.94 + .06 * var(--p))); box-shadow: 0 18px 36px -22px rgb(36 35 41 / .55); }
   .fan-card:nth-child(1) { --x: -248px; --y: 20px; --r0: -2; --r1: -8; }
   .fan-card:nth-child(2) { --x: 0px; --y: 0px; --r0: 0; --r1: 0; }
   .fan-card:nth-child(3) { --x: 248px; --y: 20px; --r0: 2; --r1: 8; }
@@ -15,7 +15,7 @@
   .fan-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
   /* Paper grain 3 percent over the whole card. */
   .fan-link::after { content: ""; position: absolute; inset: 0; background: url('/textures/paper-grain-01.webp') repeat; opacity: .03; pointer-events: none; }
-  .fan-meta { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px 16px; background: linear-gradient(to top, rgb(36 35 41 / .9) 0, rgb(36 35 41 / .56) 38%, transparent 72%); }
+  .fan-meta { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px 16px; background: linear-gradient(to top, rgb(36 35 41 / .96) 0, rgb(36 35 41 / .82) 34%, rgb(36 35 41 / .35) 54%, transparent 72%); }
   .fan-text { display: flex; flex-direction: column; gap: 4px; }
   .fan-text strong { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
   .fan-text span { color: #BECFD4; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

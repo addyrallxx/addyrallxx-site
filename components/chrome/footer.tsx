@@ -29,10 +29,7 @@ export function SiteFooter({ standalone = false }: { standalone?: boolean }) {
     const wordmark = mark.current;
     if (!el || !content || !wordmark) return;
 
-    // While any of the footer is on screen, fade the fixed clocks and availability pill (see footer.css).
-    const seen = new IntersectionObserver(([entry]) => { document.documentElement.dataset.footerView = String(entry.isIntersecting); });
-    seen.observe(el);
-
+    // Keep the shared footer reveal running while motion is enabled.
     const media = gsap.matchMedia();
     media.add("(prefers-reduced-motion: no-preference)", () => {
       // F04 parallax reveal: footer columns rise gently as the page reaches its end.
@@ -63,8 +60,6 @@ export function SiteFooter({ standalone = false }: { standalone?: boolean }) {
     });
 
     return () => {
-      seen.disconnect();
-      delete document.documentElement.dataset.footerView;
       media.revert();
     };
   }, []);

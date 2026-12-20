@@ -3,15 +3,13 @@
 /**
  * ServicesViewer: fixed 4:3 evidence viewer for the Services section.
  * Rendered by components/sections/services.tsx with no props.
- * Desktop (>= 900px, motion allowed) pins for 210svh across three 70svh
- * changes with a bottom-up mask reveal over 24svh and a 1.04 to 1 settle.
+ * Desktop (>= 900px, motion allowed) pins for 330svh across three 110svh
+ * segments with an expo.out mask reveal, a 1.06 to 1 settle, and gentle parallax.
  * Phone (< 900px) and reduced motion render four stacked entries without pinning.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SERVICES } from "@/lib/content";
 import { WORK_MEDIA, type WorkMedia } from "@/lib/work-media";
 import "./services-viewer.css";
@@ -43,35 +41,18 @@ type EvidenceItem =
 const DEALERSHIP_IMAGE = "/services/dealership@2x.webp";
 const DEALERSHIP_SRCSET = "/services/dealership.webp 1000w, /services/dealership@2x.webp 2000w";
 const SLIDE_INTERVAL_MS = 3200;
-const PIN_SVH = 210;
+const PIN_SVH = 330;
 const SEGMENTS = 3;
-// Each 70svh segment holds for 46svh, then reveals the next item over 24svh.
-const REVEAL_FRACTION = 24 / 70;
+// Each 110svh segment holds for 52svh, then reveals the next item over 58svh.
+const REVEAL_FRACTION = 58 / 110;
 const HOLD_FRACTION = 1 - REVEAL_FRACTION;
-// Matches the S curve cubic-bezier(0.65, 0, 0.35, 1) from REDESIGN-1220.md.
-const BEZIER_P1X = 0.65;
-const BEZIER_P2X = 0.35;
+const MANUAL_DURATION_S = 1.05;
 
-/** Evaluates a 1D cubic bezier for control points (0, p1, p2, 1). */
-function sampleBezier(t: number, p1: number, p2: number): number {
-  const u = 1 - t;
-  return 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t;
-}
-
-/** Evaluates cubic-bezier(0.65, 0, 0.35, 1) for a normalised input in [0, 1]. */
-function easeInOutS(x: number): number {
+/** Evaluates expo.out for a normalised input in [0, 1] (matches CSS cubic-bezier(0.16, 1, 0.3, 1)). */
+function easeExpoOut(x: number): number {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
-  // Binary search converges quickly and stays strictly monotonic for this curve.
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 12; i += 1) {
-    const mid = (low + high) / 2;
-    const estimate = sampleBezier(mid, BEZIER_P1X, BEZIER_P2X);
-    if (estimate < x) low = mid;
-    else high = mid;
-  }
-  return sampleBezier((low + high) / 2, 0, 1);
+  return 1 - Math.pow(2, -10 * x);
 }
 
 /** Maps each service index to its evidence asset from WORK_MEDIA or the dealership photo. */
@@ -186,33 +167,50 @@ export function ServicesViewer() {
     evidence: getEvidence(index, item.name),
   }));
 
-  /** Applies clip-path mask and 1.04 to 1 scale directly to DOM layers during scroll scrub. */
+  /** Applies expo.out mask reveal, 1.06 to 1 scale settle, and gentle parallax during scroll scrub. */
   const applyScrollProgress = useCallback((progress: number) => {
     const clamped = Math.max(0, Math.min(1, progress));
     const scaled = clamped * SEGMENTS;
     let nextActive = 0;
 
+    // Precompute eased reveal progress per transition segment (1..SEGMENTS).
+    const reveals = [1];
     for (let i = 1; i <= SEGMENTS; i += 1) {
       const segStart = i - 1;
-      let reveal = 0;
+      let rawReveal = 0;
       if (scaled >= i) {
-        reveal = 1;
+        rawReveal = 1;
       } else if (scaled > segStart + HOLD_FRACTION) {
-        reveal = (scaled - (segStart + HOLD_FRACTION)) / REVEAL_FRACTION;
+        rawReveal = (scaled - (segStart + HOLD_FRACTION)) / REVEAL_FRACTION;
       }
-      const eased = easeInOutS(reveal);
+      reveals.push(easeExpoOut(rawReveal));
+      if (rawReveal >= 0.5) {
+        nextActive = i;
+      }
+    }
+
+    for (let i = 0; i <= SEGMENTS; i += 1) {
       const layer = layerRefs.current[i];
       const inner = mediaRefs.current[i];
-      if (layer) {
-        const clampedReveal = Math.max(0, Math.min(1, eased));
+      const enterEased = reveals[i];
+      const exitEased = i < SEGMENTS ? reveals[i + 1] : 0;
+
+      if (i > 0 && layer) {
+        const clampedReveal = Math.max(0, Math.min(1, enterEased));
         layer.style.clipPath = `inset(${(1 - clampedReveal) * 100}% 0% 0% 0% round 16px)`;
         layer.style.visibility = clampedReveal <= 0.001 ? "hidden" : "visible";
       }
+
       if (inner) {
-        inner.style.transform = `scale(${1.04 - 0.04 * eased})`;
-      }
-      if (reveal >= 0.5) {
-        nextActive = i;
+        // Incoming settles 1.06 -> 1 with +2.5% -> 0% shift (always inside 3% bleed).
+        // Outgoing drifts 0% -> -1.5% with 1 -> 1.03 scale (always inside 1.5% bleed).
+        const scale = exitEased > 0
+          ? 1 + 0.03 * exitEased
+          : 1.06 - 0.06 * enterEased;
+        const yPercent = exitEased > 0
+          ? -1.5 * exitEased
+          : 2.5 * (1 - enterEased);
+        inner.style.transform = `translate3d(0, ${yPercent.toFixed(3)}%, 0) scale(${scale.toFixed(4)})`;
       }
     }
 
@@ -225,11 +223,11 @@ export function ServicesViewer() {
       setIsManual(true);
       setActive(index);
 
-      // Clear inline scrub transforms so CSS transitions handle the 480ms mask swap.
-      for (let i = 1; i <= SEGMENTS; i += 1) {
+      // Clear inline scrub transforms so CSS transitions handle the slow expo.out mask swap.
+      for (let i = 0; i <= SEGMENTS; i += 1) {
         const layer = layerRefs.current[i];
         const inner = mediaRefs.current[i];
-        if (layer) {
+        if (i > 0 && layer) {
           layer.style.clipPath = "";
           layer.style.visibility = "";
         }
@@ -248,7 +246,7 @@ export function ServicesViewer() {
 
       const lenis = (window as Window & { __lenis?: { scrollTo: (y: number, opts?: { duration?: number; immediate?: boolean }) => void } }).__lenis;
       if (lenis) {
-        lenis.scrollTo(targetY, { duration: 0.48 });
+        lenis.scrollTo(targetY, { duration: MANUAL_DURATION_S });
       } else {
         window.scrollTo({ top: targetY, behavior: "smooth" });
       }
@@ -328,55 +326,94 @@ export function ServicesViewer() {
     });
   }, [active, nearViewport]);
 
-  // Attach ScrollTrigger on desktop only when reduced motion is not requested.
+  // Drive scroll progress from live viewport geometry (desktop, motion allowed).
+  // Smooth rAF lerping stays accurate even if sections above change height.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
 
-    gsap.registerPlugin(ScrollTrigger);
-    const mm = gsap.matchMedia();
+    const desktopMq = window.matchMedia("(min-width: 900px)");
+    const reduceMq = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    mm.add(
-      {
-        desktop: "(min-width: 900px)",
-        reduce: "(prefers-reduced-motion: reduce)",
-      },
-      (context) => {
-        const { desktop, reduce } = context.conditions ?? {};
-        if (!desktop || reduce) {
-          // Reset any inline mask/scale styles so static/mobile CSS governs.
-          for (let i = 1; i <= SEGMENTS; i += 1) {
-            const layer = layerRefs.current[i];
-            const inner = mediaRefs.current[i];
-            if (layer) {
-              layer.style.clipPath = "";
-              layer.style.visibility = "";
-            }
-            if (inner) inner.style.transform = "";
-          }
-          return;
+    let rafId = 0;
+    let current = 0;
+    let target = 0;
+    let activeListener = false;
+
+    const resetInline = () => {
+      for (let i = 0; i <= SEGMENTS; i += 1) {
+        const layer = layerRefs.current[i];
+        const inner = mediaRefs.current[i];
+        if (i > 0 && layer) {
+          layer.style.clipPath = "";
+          layer.style.visibility = "";
         }
-
-        const trigger = ScrollTrigger.create({
-          trigger: root,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: true,
-          onUpdate: (self) => {
-            setIsManual(false);
-            applyScrollProgress(self.progress);
-          },
-        });
-
-        applyScrollProgress(trigger.progress);
-
-        return () => {
-          trigger.kill();
-        };
+        if (inner) inner.style.transform = "";
       }
-    );
+    };
 
-    return () => mm.revert();
+    const measure = () => {
+      const rect = root.getBoundingClientRect();
+      const travel = Math.max(1, root.offsetHeight - window.innerHeight);
+      target = Math.max(0, Math.min(1, -rect.top / travel));
+    };
+
+    const tick = () => {
+      rafId = 0;
+      const diff = target - current;
+      if (Math.abs(diff) < 0.0008) {
+        current = target;
+        applyScrollProgress(current);
+        return;
+      }
+      current += diff * 0.1;
+      applyScrollProgress(current);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onScroll = () => {
+      if (!desktopMq.matches || reduceMq.matches) return;
+      setIsManual(false);
+      measure();
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    };
+
+    const syncMode = () => {
+      const shouldPin = desktopMq.matches && !reduceMq.matches;
+      if (shouldPin && !activeListener) {
+        activeListener = true;
+        measure();
+        current = target;
+        applyScrollProgress(current);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("resize", onScroll, { passive: true });
+      } else if (!shouldPin && activeListener) {
+        activeListener = false;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+        resetInline();
+      } else if (!shouldPin) {
+        resetInline();
+      }
+    };
+
+    syncMode();
+    desktopMq.addEventListener("change", syncMode);
+    reduceMq.addEventListener("change", syncMode);
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (activeListener) {
+        window.removeEventListener("scroll", onScroll);
+        window.removeEventListener("resize", onScroll);
+      }
+      desktopMq.removeEventListener("change", syncMode);
+      reduceMq.removeEventListener("change", syncMode);
+    };
   }, [applyScrollProgress]);
 
   return (

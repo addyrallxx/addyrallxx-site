@@ -702,6 +702,10 @@ export function WorkCarousel() {
         },
       });
       pinTriggerRef.current = tl.scrollTrigger ?? null;
+      // This pin is created after later sections' triggers (the carousel loads lazily), so re-sort every trigger by
+      // page position and re-measure; otherwise the Journey zipper keeps a start computed without this pin's spacer
+      // and draws over projects 4 to 7.
+      requestAnimationFrame(() => { ScrollTrigger.sort(); ScrollTrigger.refresh(); });
 
       // Initial resting states for slides 1..N-1.
       slides.forEach((slide, i) => {
@@ -791,6 +795,22 @@ export function WorkCarousel() {
       tl.eventCallback("onUpdate", onScrollUpdate);
       onScrollUpdate();
 
+      // Guard fast wheel flicks inside the pinned stage so every project shows in order (never skips 4 projects).
+      let wheelLockUntil = 0;
+      const onWheel = (e: WheelEvent) => {
+        const trigger = pinTriggerRef.current;
+        if (!trigger || !trigger.isActive || Math.abs(e.deltaY) < 90) return;
+        const dir = e.deltaY > 0 ? 1 : -1;
+        const cur = activeRef.current;
+        if ((dir < 0 && cur <= 0) || (dir > 0 && cur >= slides.length - 1)) return;
+        e.preventDefault();
+        const now = performance.now();
+        if (now < wheelLockUntil) return;
+        wheelLockUntil = now + 520;
+        jumpTo(cur + dir);
+      };
+      stage.addEventListener("wheel", onWheel, { passive: false });
+
       const onVisibility = () => {
         if (document.hidden) {
           pauseEntry(videoRefs.current[playingRef.current]);
@@ -803,6 +823,7 @@ export function WorkCarousel() {
       document.addEventListener("visibilitychange", onVisibility);
 
       return () => {
+        stage.removeEventListener("wheel", onWheel);
         document.removeEventListener("visibilitychange", onVisibility);
         pinTriggerRef.current = null;
         delete root.dataset.pinned;
@@ -870,7 +891,7 @@ export function WorkCarousel() {
     return () => {
       mm.revert();
     };
-  }, [armed, reduced, syncPlayback, bumpLiveIfNeeded]);
+  }, [armed, reduced, syncPlayback, bumpLiveIfNeeded, jumpTo]);
 
   return (
     <div ref={rootRef} className="wc-root" role="region" aria-label={WORK_LABEL}>

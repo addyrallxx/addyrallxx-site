@@ -389,12 +389,16 @@
 
   .wc-handled-phone-media .wc-phone-video { object-position: center top; }
 
-  /* Crop baked top grey band (y=0..22 of 1080x2090 in fittrack-device.mp4/.webp); keep native sharpness. */
+  /* Match FitTrack source video aspect (1060x2070) so full app width shows edge-to-edge with no cropped words. */
+  .wc-media-dual .wc-phone-s26,
+  .wc-media-dual .wc-iphone-frame {
+    aspect-ratio: 1060 / 2070;
+  }
+
   .wc-media-dual .wc-phone-video {
     object-fit: cover;
     object-position: center top;
-    transform: translateY(-1.4%) scale(1.015);
-    transform-origin: center top;
+    transform: none;
     filter: none;
     image-rendering: auto;
   }

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#242329;--board:#1D1C22;--ink:#14100B;--cream:#F3EBDD;--cream-2:#D2C7B7;--mute:#A89C8B;--bronze:#C8955A;--line:rgba(243,235,221,.15);--ease:cubic-bezier(.22,1,.36,1);--move:cubic-bezier(.45,.05,.25,1);--ui:200ms;font-family:Inter,system-ui,Arial,sans-serif;color:var(--cream);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+:root{color-scheme:dark;--bg:#111114;--board:#18181c;--ink:#14100B;--cream:#F3EBDD;--cream-2:#D2C7B7;--mute:#A89C8B;--bronze:#C8955A;--line:rgba(243,235,221,.15);--ease:cubic-bezier(.22,1,.36,1);--move:cubic-bezier(.45,.05,.25,1);--ui:200ms;font-family:Inter,system-ui,Arial,sans-serif;color:var(--cream);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);overflow-x:hidden}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:disabled{cursor:default}
@@ -23,7 +23,7 @@ button:disabled{cursor:default}
 #viewer[data-input=key] :focus-visible{outline:2px solid var(--bronze);outline-offset:3px}
 
 /* Stage: flat #242329 surface to match the portfolio iframe container */
-.viewer{position:relative;height:100svh;min-height:480px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:18px 28px max(16px,env(safe-area-inset-bottom));overflow:hidden;isolation:isolate;background:var(--bg)}
+.viewer{position:relative;height:100svh;min-height:480px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:18px 28px max(16px,env(safe-area-inset-bottom));overflow:hidden;isolation:isolate;background:var(--bg)}
 .viewer>header,.viewer>main,.viewer>footer{position:relative;z-index:1}
 
 header{display:flex;align-items:center;justify-content:space-between;gap:20px;z-index:30}
@@ -127,9 +127,6 @@ footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12
 </head>
 <body>
 <div class="viewer" id="viewer">
-  <header>
-    <div class="identity"><img src="mark-cream.svg" alt="TotalTex"><div><p class="eyebrow">Gift book 2027</p><h1 class="title">The whole range.</h1></div></div>
-  </header>
   <main>
     <div class="stage" id="stage">
       <div class="book-frame" id="frame">
@@ -140,16 +137,11 @@ footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12
       </div>
       <div class="status" role="status" id="status"></div>
     </div>
-    <div class="hint-bar">
-      <p class="hint" id="hint">Drag a corner, or use the arrow keys</p>
-    </div>
   </main>
   <footer>
-    <div class="tools-left">
-      <button class="tool" id="thumb-toggle" aria-label="All pages" aria-expanded="false" aria-haspopup="dialog" aria-controls="thumbnails"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="7" height="14" rx="1"/><rect x="14" y="5" width="7" height="14" rx="1"/></svg><span>All pages</span></button>
-    </div>
-    <div class="navigation"><button class="tool icon" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><output class="counter" id="counter" aria-live="polite">1 / 124</output><button class="tool icon" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button></div>
-    <div class="tools-right"><button class="tool" id="fullscreen" aria-label="Enter fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Fullscreen</span></button></div>
+    <div class="tools-left"></div>
+    <div class="navigation"><button class="tool icon" id="prev" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><output class="counter" id="counter" aria-live="polite">1 / 27</output><button class="tool icon" id="next" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg></button></div>
+    <div class="tools-right"></div>
   </footer>
   <nav class="pop pop-pages" id="thumbnails" aria-label="Jump to page" data-pop hidden>
     <div class="pop-head"><span class="label">All pages</span><span class="label" id="pages-count"></span></div>
@@ -157,7 +149,7 @@ footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12
   </nav>
   <div class="scrim" id="scrim" hidden></div>
 </div>
-<script id="page-data" type="application/json">[{"name":"Front cover","spread":false,"image":"front","from":1,"to":1},{"name":"Welcome","spread":false,"image":"page-2","from":2,"to":2},{"name":"A letter from all of us","spread":false,"image":"page-3","from":3,"to":3},{"name":"How this book works","spread":false,"image":"page-4","from":4,"to":4},{"name":"2027 planner","spread":true,"image":"page-5","from":5,"to":5},{"name":"2027 planner","spread":false,"image":"page-6","from":6,"to":6},{"name":"Where we started","spread":true,"image":"page-7","from":7,"to":7},{"name":"Bangladeshi buyers","spread":false,"image":"page-9","from":8,"to":8},{"name":"Who we are","spread":false,"image":"page-10","from":9,"to":9},{"name":"How thread is made","spread":true,"image":"page-11","from":10,"to":10},{"name":"How thread is made","spread":false,"image":"page-12","from":11,"to":11},{"name":"The range, 01 to 06","spread":false,"image":"page-13","from":12,"to":12},{"name":"The range, 07 to 11","spread":false,"image":"page-14","from":13,"to":13},{"name":"Made your way","spread":false,"image":"page-15","from":14,"to":14},{"name":"Made your way","spread":false,"image":"page-16","from":15,"to":15},{"name":"Certifications","spread":false,"image":"page-18","from":16,"to":16},{"name":"The floor","spread":true,"image":"page-19","from":17,"to":17},{"name":"The floor","spread":false,"image":"page-20","from":18,"to":18},{"name":"Daily capacity","spread":false,"image":"page-21","from":19,"to":19},{"name":"Global brands","spread":false,"image":"page-22","from":20,"to":20},{"name":"All eleven, by hand","spread":true,"image":"page-23","from":21,"to":21},{"name":"All eleven, by hand","spread":false,"image":"page-24","from":22,"to":22},{"name":"For you","spread":false,"image":"page-25","from":23,"to":23},{"name":"Thank you","spread":false,"image":"page-26","from":24,"to":24},{"name":"Lines of interest","spread":false,"image":"page-28","from":25,"to":25},{"name":"Ruled page","spread":false,"from":26,"to":122,"leftImage":"ruled-left","image":"ruled"},{"name":"Endpaper","spread":false,"image":"endpaper","from":123,"to":123},{"name":"Back cover","spread":false,"image":"back-clean","from":124,"to":124}]</script>
+<script id="page-data" type="application/json">[{"name":"Front cover","spread":false,"image":"front","from":1,"to":1},{"name":"Welcome","spread":false,"image":"page-2","from":2,"to":2},{"name":"A letter from all of us","spread":false,"image":"page-3","from":3,"to":3},{"name":"How this book works","spread":false,"image":"page-4","from":4,"to":4},{"name":"2027 planner","spread":true,"image":"page-5","from":5,"to":5},{"name":"2027 planner","spread":false,"image":"page-6","from":6,"to":6},{"name":"Where we started","spread":true,"image":"page-7","from":7,"to":7},{"name":"Bangladeshi buyers","spread":false,"image":"page-9","from":8,"to":8},{"name":"Who we are","spread":false,"image":"page-10","from":9,"to":9},{"name":"How thread is made","spread":true,"image":"page-11","from":10,"to":10},{"name":"How thread is made","spread":false,"image":"page-12","from":11,"to":11},{"name":"The range, 01 to 06","spread":false,"image":"page-13","from":12,"to":12},{"name":"The range, 07 to 11","spread":false,"image":"page-14","from":13,"to":13},{"name":"Made your way","spread":false,"image":"page-15","from":14,"to":14},{"name":"Made your way","spread":false,"image":"page-16","from":15,"to":15},{"name":"Certifications","spread":false,"image":"page-18","from":16,"to":16},{"name":"The floor","spread":true,"image":"page-19","from":17,"to":17},{"name":"The floor","spread":false,"image":"page-20","from":18,"to":18},{"name":"Daily capacity","spread":false,"image":"page-21","from":19,"to":19},{"name":"Global brands","spread":false,"image":"page-22","from":20,"to":20},{"name":"All eleven, by hand","spread":true,"image":"page-23","from":21,"to":21},{"name":"All eleven, by hand","spread":false,"image":"page-24","from":22,"to":22},{"name":"For you","spread":false,"image":"page-25","from":23,"to":23},{"name":"Thank you","spread":false,"image":"page-26","from":24,"to":24},{"name":"Lines of interest","spread":false,"image":"page-28","from":25,"to":25},{"name":"Endpaper","spread":false,"image":"endpaper","from":26,"to":26},{"name":"Back cover","spread":false,"image":"back-clean","from":27,"to":27}]</script>
 <script src="vendor/page-flip.browser.js"></script>
 <script>
 (() => {
@@ -179,9 +171,10 @@ footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12
   addEventListener('keydown', event => { if (!['Shift','Control','Alt','Meta'].includes(event.key)) root.dataset.input = 'key'; }, true);
   addEventListener('pointerdown', () => { root.dataset.input = 'pointer'; }, true);
 
-  try { if (localStorage.getItem('totaltex-book-hint')) $('hint').classList.add('hidden'); } catch {}
+  const hintEl = $('hint');
+  try { if (hintEl && localStorage.getItem('totaltex-book-hint')) hintEl.classList.add('hidden'); } catch {}
   function hideHint() {
-    $('hint').classList.add('hidden');
+    if (hintEl) hintEl.classList.add('hidden');
     try { localStorage.setItem('totaltex-book-hint', '1'); } catch {}
   }
 
@@ -386,15 +379,17 @@ footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12
   });
   $('pages-count').textContent = `${N} pages`;
   roving(cards, '.thumbnail', columnsOf(cards));
-  $('thumb-toggle').onclick = togglePages;
+  const thumbToggle = $('thumb-toggle');
+  if (thumbToggle) thumbToggle.onclick = togglePages;
 
   $('prev').onclick = () => turn(-1); $('next').onclick = () => turn(1);
   async function fullscreen() {
     try { if (document.fullscreenElement) await document.exitFullscreen(); else await root.requestFullscreen(); }
     catch { status('Fullscreen is unavailable here.'); }
   }
-  $('fullscreen').onclick = fullscreen;
-  document.addEventListener('fullscreenchange', () => $('fullscreen').setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'));
+  const fsBtn = $('fullscreen');
+  if (fsBtn) fsBtn.onclick = fullscreen;
+  document.addEventListener('fullscreenchange', () => { if (fsBtn) fsBtn.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'); });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { if (closePages(true)) event.preventDefault(); return; }
     if (event.target.closest?.('[data-pop]') || event.target.matches('select,input,textarea') || event.altKey || event.ctrlKey || event.metaKey) return;
