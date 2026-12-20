@@ -125,6 +125,10 @@ export const FAQ = {
 export type Project = {
   slug: string;
   name: string;
+  /** One short line shown in the home carousel (Adnan 2026-12-20: name plus one line, nothing else). */
+  hook?: string;
+  /** Label shown over the carousel player when it differs from name (Adnan 2026-12-20: "Portfolios" for Sadman). */
+  shortName?: string;
   kind: string;
   year: string;
   line: string;
@@ -171,24 +175,28 @@ export const WORK: Project[] = [
     video: { mp4: "/puzzled/showcase.mp4", webm: "/puzzled/showcase.webm", poster: "/puzzled/poster.webp" },
   },
   {
-    slug: "totaltex-ops",
-    name: "TotalTex Ops",
-    kind: "Factory order system",
+    slug: "handled",
+    name: "Handled AI",
+    hook: "Snap a photo, see a price, book a licensed pro.",
+    kind: "Home services app",
     year: "2026",
-    line: "Takes a garment trims order from first quote to final bill, every document from one record.",
-    lead: "An order system for a garment trims factory in Dhaka. One order record produces the job card, proforma invoice, delivery challan and bill, and replaces a paper chain.",
+    line: "A photo in, a price range out, then a licensed Calgary plumber or heating pro booked.",
+    lead: "Our CPSC 598 capstone venture, built by a team of three. A homeowner sends a photo and a line of text, sees a price range, and picks one of three licensed pros. I lead the product and the engineering.",
     does: [
-      "One typed spec per product line drives both the entry form and the printed invoice.",
-      "Money and quantities are exact decimals. A shipped document never changes after the fact.",
-      "The database refuses the kind of edit that could erase recorded production.",
+      "Names the likely job and shows a price band. If the photo is not enough, it says so and offers a visit instead of guessing.",
+      "Shows three licensed pros who can come, with the reason each was picked, then books one with a server-issued booking ID.",
+      "Safety checks stop emergencies from being booked like routine jobs. Tested against 120 emergency scenarios.",
+      "Says it is an AI, every time. A pro inbox and a text-only phone assistant demo are working.",
     ],
-    stack: ["Next.js", "TypeScript", "PostgreSQL", "Drizzle"],
-    status: "In use at the factory",
-    images: [{ src: "/totaltex-ops/dashboard.webp", alt: "TotalTex Ops dashboard with fictional demo orders", width: 2880, height: 2200 }],
+    stack: ["Expo", "React Native", "Cloudflare Workers", "Supabase"],
+    status: "Student prototype",
+    link: { label: "handled-ai.pages.dev", href: "https://handled-ai.pages.dev" },
+    images: [{ src: "/handled/handled-home.webp", alt: "Handled AI home with fictional demo jobs", width: 1290, height: 2796 }, { src: "/handled/handled-feature.webp", alt: "Handled AI booking confirmation with fictional demo data", width: 1290, height: 2796 }],
   },
   {
     slug: "totaltex-web",
     name: "TotalTex Web",
+    hook: "A Dhaka factory, open to the world.",
     kind: "Factory website",
     year: "2026",
     line: "The public face of a Dhaka trims factory, built on its real production photography.",
@@ -208,8 +216,60 @@ export const WORK: Project[] = [
     ],
   },
   {
+    slug: "totaltex-ops",
+    name: "TotalTex Ops",
+    hook: "One order in. Every document out.",
+    kind: "Factory order system",
+    year: "2026",
+    line: "Takes a garment trims order from first quote to final bill, every document from one record.",
+    lead: "An order system for a garment trims factory in Dhaka. One order record produces the job card, proforma invoice, delivery challan and bill, and replaces a paper chain.",
+    does: [
+      "One typed spec per product line drives both the entry form and the printed invoice.",
+      "Money and quantities are exact decimals. A shipped document never changes after the fact.",
+      "The database refuses the kind of edit that could erase recorded production.",
+    ],
+    stack: ["Next.js", "TypeScript", "PostgreSQL", "Drizzle"],
+    status: "In use at the factory",
+    images: [{ src: "/totaltex-ops/dashboard.webp", alt: "TotalTex Ops dashboard with fictional demo orders", width: 2880, height: 2200 }],
+  },
+  {
+    slug: "sadman",
+    name: "Sadman Shakib",
+    shortName: "Portfolios",
+    hook: "My brother's photography and film, framed by Kuala Lumpur.",
+    kind: "Photography and film portfolio",
+    year: "2026",
+    line: "A portfolio for my brother, a photographer and filmmaker in Kuala Lumpur.",
+    lead: "My brother's photography and film portfolio, with a procedural Kuala Lumpur skyline and a motion-led gallery.",
+    does: ["A Kuala Lumpur skyline opens the homepage.", "Photography series and individual frames have their own views.", "Keyboard navigation reaches the gallery and frame viewer."],
+    stack: ["Next.js", "TypeScript", "Three.js", "GSAP"],
+    status: "Live",
+    link: { label: "sadman-shakib.vercel.app", href: "https://sadman-shakib.vercel.app" },
+    images: [{ src: "/sadman/homepage.webp", alt: "Sadman Shakib portfolio with its illustrated Kuala Lumpur skyline", width: 2850, height: 2200 }],
+  },
+  {
+    slug: "meridian",
+    name: "Meridian",
+    hook: "My AI operating system. It runs my day.",
+    kind: "AI operating system",
+    year: "2026",
+    line: "My AI operating system. Claude, Codex, Gemini and a local model do the work; it tells me what needs me now.",
+    lead: "Meridian is the desktop app that runs my day. It shows what needs my attention across the businesses, school, inbox and calendar, takes a spoken or typed brain dump, and hands the work to Claude, Codex, Gemini or a local model, then shows each job moving.",
+    does: [
+      "One screen for what needs me now: businesses, school, inbox, calendar and tasks.",
+      "Hands each job to the right model at the right cost, and stops cleanly when a quota runs out.",
+      "The model that did not build the work reviews it in a fresh session.",
+      "Talks back through a local voice pipeline.",
+    ],
+    stack: ["Tauri 2", "React", "TypeScript", "Python"],
+    status: "Private, in daily use",
+    // TODO(media): replace with the Meridian capture from the recordings lane (public/work-media/meridian-*).
+    images: [{ src: "/studio/composite.webp", alt: "Meridian, Adnan's AI operating system", width: 1585, height: 992 }],
+  },
+  {
     slug: "fittrack",
     name: "FitTrack",
+    hook: "Built for my own training. Then I kept going.",
     kind: "Offline fitness app",
     year: "2026",
     line: "Workouts, food and weight in one installable app that works with no signal.",
@@ -229,54 +289,6 @@ export const WORK: Project[] = [
       { src: "/fittrack/fittrack-progress-weight-trend.png", alt: "FitTrack weight trend chart", width: 780, height: 1688 },
     ],
   },
-  {
-    slug: "handled",
-    name: "Handled AI",
-    kind: "Home services app",
-    year: "2026",
-    line: "A photo in, a price range out, then a licensed Calgary plumber or heating pro booked.",
-    lead: "Our CPSC 598 capstone venture, built by a team of three. A homeowner sends a photo and a line of text, sees a price range, and picks one of three licensed pros. I lead the product and the engineering.",
-    does: [
-      "Names the likely job and shows a price band. If the photo is not enough, it says so and offers a visit instead of guessing.",
-      "Shows three licensed pros who can come, with the reason each was picked, then books one with a server-issued booking ID.",
-      "Safety checks stop emergencies from being booked like routine jobs. Tested against 120 emergency scenarios.",
-      "Says it is an AI, every time. A pro inbox and a text-only phone assistant demo are working.",
-    ],
-    stack: ["Expo", "React Native", "Cloudflare Workers", "Supabase"],
-    status: "Student prototype",
-    link: { label: "handled-ai.pages.dev", href: "https://handled-ai.pages.dev" },
-    images: [{ src: "/handled/handled-home.webp", alt: "Handled AI home with fictional demo jobs", width: 1290, height: 2796 }, { src: "/handled/handled-feature.webp", alt: "Handled AI booking confirmation with fictional demo data", width: 1290, height: 2796 }],
-  },
-  {
-    slug: "sadman",
-    name: "Sadman Shakib",
-    kind: "Photography and film portfolio",
-    year: "2026",
-    line: "A portfolio for my brother, a photographer and filmmaker in Kuala Lumpur.",
-    lead: "My brother's photography and film portfolio, with a procedural Kuala Lumpur skyline and a motion-led gallery.",
-    does: ["A Kuala Lumpur skyline opens the homepage.", "Photography series and individual frames have their own views.", "Keyboard navigation reaches the gallery and frame viewer."],
-    stack: ["Next.js", "TypeScript", "Three.js", "GSAP"],
-    status: "Live",
-    link: { label: "sadman-shakib.vercel.app", href: "https://sadman-shakib.vercel.app" },
-    images: [{ src: "/sadman/homepage.webp", alt: "Sadman Shakib portfolio with its illustrated Kuala Lumpur skyline", width: 2850, height: 2200 }],
-  },
-  {
-    slug: "studio",
-    name: "The Studio",
-    kind: "AI build system",
-    year: "2026",
-    line: "My orchestration centre. Claude, Codex and Gemini work side by side as one team, and the system gets sharper with every job.",
-    lead: "The Studio is my brainchild: an orchestration centre where the frontier models work alongside each other like a team. Claude plans and designs, Codex builds, Gemini researches and reviews from the outside, and every job feeds one shared memory, so the whole system learns as it runs.",
-    does: [
-      "Wrappers that send each job to the right model at the right cost, and stop cleanly when a quota runs out.",
-      "A review loop where the model that didn't build the work inspects it in a fresh session.",
-      "A finished run is not a finished task. Every claim gets re-run before it ships.",
-      "One knowledge base the whole team reads, so no session starts cold.",
-    ],
-    stack: ["Claude Code", "Codex CLI", "Gemini", "PowerShell", "Python"],
-    status: "Private tooling",
-    images: [{ src: "/studio/composite.webp", alt: "Layered illustration of the Studio build workflow", width: 1585, height: 992 }],
-  },
 ];
 
 export const CAR = {
@@ -293,7 +305,7 @@ export const CAR = {
     { label: "Tune", value: "MHD flash, four maps. About 535 wheel horsepower on 93 pump gas, about 610 on E40 (tune estimates)" },
     { label: "Drive", value: "Six speed manual, SPEC Stage 2+ clutch, xDrive with xDelete" },
     { label: "Chassis", value: "ST XTA coilovers, M3 control arms, Hawk HP+ pads" },
-    { label: "Wheels", value: "BBS RX202, 18 inch, Hankook Ventus RS4" },
+    { label: "Wheels", value: "BBS, 18 inch, Hankook Ventus RS4" },
     { label: "Body", value: "M3 style bumper and skirts, carbon lip, grilles, mirror caps, diffuser, spoiler, skirt extensions and rear spats" },
     { label: "Inside", value: "M3 wheel, M Performance shift knob, Logic 7" },
   ],
@@ -305,13 +317,12 @@ export const VIDEO_CONTROL = { play: "Play video", pause: "Pause video" };
 export const OTHER = {
   left: "Other",
   right: "Things",
-  label: "Smaller builds",
-  // Fan order is left, centre, right. The car has its own section now
-  // (Adnan, 2026-10-10); all three cards are smaller builds.
+  // Three equal cards, no numbers (Adnan 2026-12-20: three fans out best; numbers without context make no sense).
+  // Images are finished, high-resolution portrait crops made for 232x304 cards at 2x and up.
   items: [
-    { name: "This site", line: "Design, code and motion. Every detail is mine.", image: "/other/site.webp", width: 1440, height: 900, href: "/work" },
-    { name: "Motion studio", line: "Product films, built frame by frame in code.", image: "/other/studio@2x.webp", width: 1672, height: 941, href: "/work/studio" },
-    { name: "Class steward", line: "One place for the class to catch what matters.", image: "/other/steward@2x.webp", width: 1536, height: 864, href: "/school" },
+    { name: "Handled AI", line: "Our home services app. A photo in, a licensed pro booked.", image: "/other/card-handled.webp", width: 928, height: 1216, href: "/work/handled" },
+    { name: "TotalTex", line: "The family factory in Dhaka I'm next in line to run.", image: "/other/card-totaltex.webp", width: 928, height: 1216, href: "/work/totaltex-ops" },
+    { name: "The E92", line: "Bernina Grey, BBS, mostly built by me.", image: "/other/card-e92.webp", width: 928, height: 1216, href: "/#e92" },
   ],
 };
 
@@ -462,3 +473,23 @@ export const FOOTER = {
 };
 
 export const INTRO = { label: "Loading" };
+
+// Room hero (docs/ROOM.md). Cards for work projects reuse WORK[slug].line; only new lines live here.
+export const ROOM = {
+  label: "Adnan's room. Click an object to look closer.",
+  hint: "Click anything, or scroll",
+  enter: "Go into the computer",
+  back: "Back to the room",
+  close: "Close",
+  open: "Open",
+  view: "View project",
+  cards: {
+    monitor: { kicker: "Meridian", title: "My AI operating system", body: "A desktop app that runs my day: the businesses, school, inbox and tasks. Claude, Codex, Gemini and a local model do the work. Step inside and try it." },
+    pc: { kicker: "The rig", title: "Where the agents work", body: "Three AI coding agents, a local model and a voice pipeline, all directed from one desk. I set the plan. They build, review and test each other's work." },
+    notebook: { kicker: "TotalTex", title: "The 2027 notebook", body: "The company notebook, page by page: the products, the range and the brands we supply." },
+    totaltex: { kicker: "TotalTex, Dhaka", title: "Thread, trims and packaging", body: "My family's garment trims factory in Dhaka. Its team runs on software I built, and I'm next in line to run it." },
+    window: { kicker: "Outside", title: "Calgary, by way of Dhaka", body: "I grew up in Dhaka and came to Calgary to study. The rest of the story is further down." },
+  },
+  // Which WORK slug each project object opens.
+  work: { puzzled: "puzzled", handled: "handled", fittrack: "fittrack", totaltex: "totaltex-ops" },
+} as const;

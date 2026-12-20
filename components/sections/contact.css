@@ -1,11 +1,90 @@
+/*
+ * Contact section styles in Ash Form (#18): charcoal ground, mist text, copper CTA,
+ * scrubbed parallax layers, and embedded SiteFooter alignment.
+ * Imported by components/sections/contact.tsx.
+ */
+@layer theme, base, components, utilities;
 @layer components {
-  .contact.contact { background: #2340FF; color: #F3F0E8; --ink: #F3F0E8; --ink-2: #F3F0E8; --ink-3: #F3F0E8; --accent: #D7F26B; --line: rgb(243 240 232 / .3); }
-  .contact .contact-width { font-variation-settings: "wdth" var(--contact-wdth, 100); }
-  .contact .email-copy.contact-pill { color: #0A0F2C; background: #D7F26B; border: 1px solid #0A0F2C; box-shadow: none; }
-  .contact .email-copy.contact-pill:hover, .contact .email-copy.contact-pill:focus-visible { color: #0A0F2C; background: #F3F0E8; border-color: #0A0F2C; }
-  .contact .contact-mailto, .contact .contact-socials a, .contact .site-footer { color: #F3F0E8; }
-  .contact a:focus-visible, .contact button:focus-visible { outline: 2px solid #F3F0E8; outline-offset: 5px; }
-  .contact .mesh-contact .mesh-field { background: radial-gradient(ellipse at 15% 25%, #2340FF, transparent 65%), radial-gradient(ellipse at 80% 65%, rgb(26 44 184 / .8), transparent 65%), radial-gradient(ellipse at 40% 85%, rgb(185 168 255 / .18), transparent 70%), radial-gradient(ellipse at 90% 85%, rgb(215 242 107 / .35), transparent 22%); }
-  @media (max-width: 719px) { .contact .contact-width { font-size: 11vw; white-space: nowrap; } }
-  @media (prefers-reduced-motion: reduce) { .contact .contact-width { font-variation-settings: "wdth" 100; } }
+  /* Ash Form: charcoal ground, mist text, copper accent. */
+  .contact.contact {
+    background: #242329;
+    color: #F3F4F2;
+    --ink: #F3F4F2;
+    --ink-2: #BECFD4;
+    --ink-3: #BECFD4;
+    --accent: #DF855D;
+    --accent-ink: #DF855D;
+    --line: rgb(190 207 212 / .22);
+    scroll-margin-top: 84px;
+    padding-bottom: max(96px, calc(72px + env(safe-area-inset-bottom)));
+  }
+
+  .contact .contact-width {
+    font-variation-settings: "wdth" var(--contact-wdth, 100);
+  }
+
+  .contact-parallax-head,
+  .contact-parallax-actions,
+  .contact-parallax-pit {
+    will-change: transform, opacity;
+  }
+
+  .contact .email-copy.contact-pill {
+    color: #242329;
+    background: #DF855D;
+    border: 1px solid #DF855D;
+    box-shadow: none;
+  }
+
+  .contact .email-copy.contact-pill:hover,
+  .contact .email-copy.contact-pill:focus-visible {
+    color: #242329;
+    background: #F3F4F2;
+    border-color: #F3F4F2;
+  }
+
+  .contact .contact-mailto,
+  .contact .contact-socials a {
+    color: #F3F4F2;
+  }
+
+  .contact a:focus-visible,
+  .contact button:focus-visible {
+    outline: 2px solid #DF855D;
+    outline-offset: 5px;
+  }
+
+  .contact .mesh-contact .mesh-field {
+    background: linear-gradient(160deg, #2D2C33, #242329 70%);
+  }
+
+  @media (max-width: 719px) {
+    .contact .contact-width {
+      font-size: 11vw;
+      white-space: nowrap;
+    }
+
+    .contact .contact-pill,
+    .contact .contact-mailto,
+    .contact .contact-socials a {
+      font-size: 16px;
+      max-width: 100%;
+    }
+
+    .contact .contact-pill {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .contact .contact-width {
+      font-variation-settings: "wdth" 100;
+    }
+
+    .contact-parallax-head,
+    .contact-parallax-actions,
+    .contact-parallax-pit {
+      will-change: auto;
+    }
+  }
 }

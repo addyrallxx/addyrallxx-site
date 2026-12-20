@@ -1,0 +1,44 @@
+/*
+ * Scroll-depth styles for Method: clip-path morphing rows and three-layer parallax
+ * across numeral, title, and body.
+ * Imported by components/sections/method.tsx.
+ */
+@layer theme, base, components, utilities;
+@layer components {
+  .method-section {
+    position: relative;
+    scroll-margin-top: 84px;
+  }
+
+  .method-row {
+    overflow: clip;
+    will-change: transform, opacity;
+  }
+
+  .method-numeral {
+    color: var(--accent-ink);
+    display: inline-block;
+    will-change: transform;
+  }
+
+  .method-title-mask,
+  .method-body-mask {
+    display: block;
+    overflow: hidden;
+  }
+
+  .method-title-inner,
+  .method-body-inner {
+    display: block;
+    will-change: transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .method-row,
+    .method-numeral,
+    .method-title-inner,
+    .method-body-inner {
+      will-change: auto;
+    }
+  }
+}

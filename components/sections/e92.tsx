@@ -44,9 +44,6 @@ export function E92() {
               <span />
             </span>
             <div className="car-caption">
-              <p className="t-label">
-                {CAR.label}
-              </p>
               <h2 id="e92-heading" className="t-display-l" aria-label={CAR.lines.join(" ")}>
                 {CAR.lines.map(line => (
                   <span key={line}>

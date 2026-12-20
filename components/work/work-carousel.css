@@ -1,0 +1,634 @@
+/*
+ * Work carousel styles (docs/REDESIGN-1220.md, Ash Form #18).
+ * Imported by components/work/work-carousel.tsx.
+ * All rules live inside @layer components so Tailwind 4 utilities are never overridden.
+ */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .wc-root {
+    --wc-bg: #242329;
+    --wc-raised: #2D2C33;
+    --wc-mist: #BECFD4;
+    --wc-text: #F3F4F2;
+    --wc-copper: #DF855D;
+    --wc-border: rgba(190, 207, 212, 0.14);
+    --wc-gutter: clamp(20px, 4vw, 56px);
+
+    position: relative;
+    width: 100%;
+    background: var(--wc-bg);
+    color: var(--wc-text);
+    isolation: isolate;
+  }
+
+  /* Stage holds slides stacked when pinned on desktop, or stacked vertically otherwise. */
+  .wc-stage {
+    position: relative;
+    width: 100%;
+    background: var(--wc-bg);
+  }
+
+  .wc-slide {
+    position: relative;
+    width: 100%;
+    min-height: 100svh;
+    padding: clamp(56px, 8svh, 96px) var(--wc-gutter);
+    display: flex;
+    align-items: center;
+    background: var(--wc-bg);
+    box-sizing: border-box;
+  }
+
+  /* Scrim used to dim outgoing slide to ~0.55 brightness via GPU opacity only. */
+  .wc-dim {
+    position: absolute;
+    inset: 0;
+    background: #000000;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Inner wrapper scaled and translated during outgoing exit; every project matches Puzzled. */
+  .wc-slide-inner {
+    position: relative;
+    width: 100%;
+    max-width: 1040px;
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: center;
+    gap: clamp(20px, 3svh, 36px);
+    z-index: 1;
+  }
+
+  .wc-copy {
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+  }
+
+  .wc-heading {
+    margin: 0;
+    font-family: var(--font-display), sans-serif;
+    font-size: clamp(56px, 7vw, 108px);
+    font-weight: 800;
+    font-variation-settings: "wdth" 125;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    color: var(--wc-mist);
+  }
+
+  .wc-heading-link {
+    display: inline-flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.14em;
+    color: inherit;
+    text-decoration: none;
+    min-height: 44px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 200ms ease-out;
+  }
+
+  .wc-heading-link:focus-visible {
+    outline: 2px solid var(--wc-copper);
+    outline-offset: 6px;
+    border-radius: 4px;
+  }
+
+  .wc-heading-link:active {
+    opacity: 0.85;
+  }
+
+  @media (hover: hover) {
+    .wc-heading-link:hover {
+      color: var(--wc-text);
+    }
+
+    .wc-heading-link:hover .wc-arrow {
+      transform: translate(3px, -3px);
+      color: var(--wc-copper);
+    }
+  }
+
+  .wc-arrow {
+    flex-shrink: 0;
+    width: 0.3em;
+    height: 0.3em;
+    margin-top: 0.12em;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease-out;
+  }
+
+  /* Outer media slot matches Puzzled size and position (920px max, 16:9). */
+  .wc-media {
+    position: relative;
+    width: min(100%, 920px);
+    aspect-ratio: 16 / 9;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+
+  /* Handled side-by-side layout: deck + S26 Ultra share the 920px footprint with a 24px gap and no overlap. */
+  .wc-media-split {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .wc-media-split .wc-player {
+    flex: 1.7778 1 0;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  /* FitTrack dual-phone layout: two phones side by side, +8px wider again (QA 9). */
+  .wc-media-dual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(44px, calc(4.5vw + 20px), 72px);
+  }
+
+  /* Inner 16:9 player clips video, iframe, and slides to rounded corners with no black bars. */
+  .wc-player {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .wc-player-puzzled {
+    overflow: visible;
+  }
+
+  /* Hide ScrollVideo figcaption so nothing sits under any player. */
+  .wc-slide .scroll-video figcaption {
+    display: none;
+  }
+
+  .wc-slide .scroll-video video {
+    object-fit: cover;
+  }
+
+  .wc-media-asset {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Keep full 16:10 frame (header and counters) visible on the charcoal stage. */
+  .wc-media-contain {
+    object-fit: contain;
+    background: var(--wc-bg);
+  }
+
+  /* Live site iframe scaled from 1600x1000 to cover the 16:9 player without black bars. */
+  .wc-live-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .wc-live-frame {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 320ms ease-out;
+    background: var(--wc-bg);
+  }
+
+  .wc-live-frame[data-loaded="true"] {
+    opacity: 1;
+  }
+
+  /* Cross-fading slideshow: starts full-frame (scale 1.0) and zooms slowly to 1.08 over 3.2 s. */
+  @keyframes wc-slide-zoom {
+    0% {
+      transform: scale(1);
+    }
+    100% {
+      transform: scale(1.08);
+    }
+  }
+
+  /* Fixed 16:10 frame centred inside the 16:9 player so every slide renders at identical size and position. */
+  .wc-slideshow {
+    position: relative;
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 16 / 10;
+    margin-inline: auto;
+    overflow: hidden;
+    background: var(--wc-bg);
+  }
+
+  .wc-slide-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center center;
+    background: var(--wc-bg);
+    transform-origin: center center;
+    opacity: 0;
+    transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .wc-slide-img[data-current="true"] {
+    opacity: 1;
+  }
+
+  .wc-slideshow[data-active="true"] .wc-slide-img[data-current="true"] {
+    will-change: transform;
+    animation: wc-slide-zoom 3200ms linear both;
+  }
+
+  /* Samsung Galaxy S26 Ultra frame: boxy corners (~6% radius), flat graphite titanium frame (#3A3B3F),
+   * 1px edge highlight, thin black bezel (~1.2%), centred punch-hole camera, subtle glass glare. */
+  .wc-phone-frame {
+    position: relative;
+    height: 78%;
+    aspect-ratio: 9 / 19.5;
+    padding: 3px;
+    border-radius: 11px;
+    background: #3A3B3F;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5), 0 8px 18px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  /* Handled phone sits to the right of the deck at the same height, vertically centred. */
+  .wc-phone-side {
+    flex: 0.4615 1 0;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    aspect-ratio: 9 / 19.5;
+  }
+
+  /* FitTrack S26 Ultra: tilted -3 degrees, hairline metal edge, 0.4% black bezel, matches iPhone size. */
+  .wc-phone-s26 {
+    height: 86%;
+    padding: 1px;
+    border-radius: 11px;
+    transform: rotate(-3deg);
+    transform-origin: center center;
+  }
+
+  .wc-phone-s26 .wc-phone-bezel {
+    padding: 1px;
+    border-radius: 10px;
+  }
+
+  .wc-phone-s26 .wc-phone-screen {
+    border-radius: 9px;
+  }
+
+  /* iPhone 18 Pro Max: exact same rendered size as S26, hairline metal edge, 0.4% black bezel, Dynamic Island. */
+  .wc-iphone-frame {
+    position: relative;
+    height: 86%;
+    aspect-ratio: 9 / 19.5;
+    padding: 1px;
+    border-radius: 13% / 6%;
+    background: #8E8A86;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 28px 56px rgba(0, 0, 0, 0.52), 0 10px 22px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    box-sizing: border-box;
+    flex-shrink: 0;
+    transform: rotate(3deg);
+    transform-origin: center center;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .wc-iphone-bezel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 1px;
+    border-radius: 12.5% / 5.75%;
+    background: #050506;
+    box-sizing: border-box;
+  }
+
+  .wc-iphone-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 12.1% / 5.55%;
+    overflow: hidden;
+    background: #000000;
+  }
+
+  .wc-iphone-island {
+    position: absolute;
+    top: 1.4%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 31%;
+    height: 3.4%;
+    border-radius: 999px;
+    background: #000000;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .wc-phone-bezel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 2px;
+    border-radius: 8px;
+    background: #070709;
+    box-sizing: border-box;
+  }
+
+  .wc-phone-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #000000;
+  }
+
+  .wc-phone-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Crop baked top grey band (y=0..22 of 1080x2090 in fittrack-device.mp4/.webp); keep native sharpness. */
+  .wc-media-dual .wc-phone-video {
+    object-fit: cover;
+    object-position: center top;
+    transform: translateY(-1.4%) scale(1.015);
+    transform-origin: center top;
+    filter: none;
+    image-rendering: auto;
+  }
+
+  .wc-phone-camera {
+    position: absolute;
+    top: 1.6%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: #050507;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Poster overlay above a video until its first frame is confirmed. */
+  .wc-vposter {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    transition: opacity 180ms ease-out;
+  }
+
+  .wc-vposter[data-hidden="true"] {
+    opacity: 0;
+  }
+
+  .wc-phone-glare {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.02) 34%, rgba(255, 255, 255, 0) 52%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Desktop pinned stage state, armed only by client effect. */
+  .wc-root[data-pinned="true"] .wc-stage {
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  .wc-root[data-pinned="true"] .wc-slide {
+    position: absolute;
+    inset: 0;
+    height: 100svh;
+    padding-right: calc(var(--wc-gutter) + 64px);
+    overflow: hidden;
+  }
+
+  .wc-root[data-pinned="true"] .wc-slide[data-hidden="true"] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* Right-edge bar rail. Visible on pinned desktop stage only. */
+  .wc-rail {
+    display: none;
+  }
+
+  .wc-root[data-pinned="true"] .wc-rail {
+    position: absolute;
+    top: 50%;
+    right: clamp(12px, 1.8vw, 28px);
+    transform: translateY(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .wc-rail-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .wc-rail-btn {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--wc-mist);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: scale 150ms ease-out;
+  }
+
+  .wc-rail-btn:active {
+    scale: 0.97;
+  }
+
+  .wc-rail-btn:focus-visible {
+    outline: 2px solid var(--wc-copper);
+    outline-offset: -4px;
+    border-radius: 999px;
+  }
+
+  .wc-rail-bar {
+    display: block;
+    width: 14px;
+    height: 2px;
+    border-radius: 999px;
+    background: rgba(190, 207, 212, 0.34);
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease-out;
+  }
+
+  .wc-rail-btn[aria-current="true"] .wc-rail-bar {
+    width: 24px;
+    background: var(--wc-copper);
+  }
+
+  @media (hover: hover) {
+    .wc-rail-btn:hover .wc-rail-bar {
+      width: 22px;
+      background: var(--wc-text);
+    }
+
+    .wc-rail-btn[aria-current="true"]:hover .wc-rail-bar {
+      background: var(--wc-copper);
+    }
+  }
+
+  /* Phone layout (<768px): vertical sequence, no pin, 44-60px headings, full-width media. */
+  @media (max-width: 767px) {
+    .wc-slide {
+      min-height: auto;
+      padding: 56px 20px;
+    }
+
+    .wc-slide-inner {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    .wc-copy {
+      text-align: left;
+    }
+
+    .wc-heading-link {
+      justify-content: flex-start;
+    }
+
+    .wc-heading {
+      font-size: clamp(44px, 11vw, 60px);
+    }
+
+    .wc-media {
+      aspect-ratio: 16 / 9;
+    }
+
+    .wc-media-split {
+      gap: 12px;
+    }
+
+    .wc-media-dual {
+      gap: 38px;
+      aspect-ratio: 4 / 3;
+    }
+
+    .wc-phone-frame {
+      padding: 2px;
+      border-radius: 8px;
+    }
+
+    .wc-phone-bezel {
+      padding: 1.5px;
+      border-radius: 6px;
+    }
+
+    .wc-phone-screen {
+      border-radius: 5px;
+    }
+
+    .wc-phone-camera {
+      width: 3.5px;
+      height: 3.5px;
+    }
+
+    .wc-phone-s26 {
+      padding: 1px;
+      border-radius: 8px;
+    }
+
+    .wc-phone-s26 .wc-phone-bezel {
+      padding: 1px;
+      border-radius: 7px;
+    }
+
+    .wc-phone-s26 .wc-phone-screen {
+      border-radius: 6px;
+    }
+
+    .wc-iphone-frame {
+      padding: 1px;
+    }
+
+    .wc-iphone-bezel {
+      padding: 1px;
+    }
+
+    .wc-rail {
+      display: none !important;
+    }
+  }
+
+  /* Reduced motion: settled vertical stack, no clipping or pin. */
+  @media (prefers-reduced-motion: reduce) {
+    .wc-stage {
+      height: auto !important;
+      overflow: visible !important;
+    }
+
+    .wc-slide {
+      position: relative !important;
+      inset: auto !important;
+      min-height: auto;
+      padding: 56px var(--wc-gutter);
+      clip-path: none !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
+    .wc-dim {
+      display: none !important;
+    }
+
+    .wc-rail {
+      display: none !important;
+    }
+  }
+}

@@ -1,0 +1,57 @@
+/*
+ * Scroll-depth styles for AlongsideSchool: masked line wrappers, subtle copper
+ * hover rule, and clipped row framing.
+ * Imported by components/sections/alongside-school.tsx.
+ */
+@layer theme, base, components, utilities;
+@layer components {
+  .alongside-section {
+    position: relative;
+    scroll-margin-top: 84px;
+  }
+
+  .alongside-row {
+    overflow: clip;
+    will-change: transform, opacity;
+  }
+
+  .alongside-title-mask,
+  .alongside-line-mask {
+    display: block;
+    overflow: hidden;
+  }
+
+  .alongside-title-inner,
+  .alongside-line-inner {
+    display: block;
+    will-change: transform, opacity;
+  }
+
+  .alongside-row::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--accent-ink);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 750ms cubic-bezier(.16, 1, .3, 1);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .alongside-row:hover::after {
+      transform: scaleX(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .alongside-row,
+    .alongside-title-inner,
+    .alongside-line-inner {
+      will-change: auto;
+    }
+  }
+}
