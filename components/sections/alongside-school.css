@@ -1,59 +1,235 @@
 /*
- * Scroll-depth styles for AlongsideSchool: masked line wrappers, subtle copper
- * hover rule, and clipped row framing.
+ * Editorial magazine scenes for AlongsideSchool: four distinct staggered layouts,
+ * reserved aspect ratios, Handled AI emotional peak, and rounded inset reveals.
  * Imported by components/sections/alongside-school.tsx.
  */
-@layer theme, base, components, utilities;
 @layer components {
   .alongside-section {
     position: relative;
+    background: var(--bg);
+    padding-block: clamp(72px, 9vw, 136px);
     scroll-margin-top: 96px;
   }
 
-  .alongside-row {
-    overflow: clip;
-    will-change: transform, opacity;
+  .aside-stack {
+    max-width: 1440px;
+    margin-inline: auto;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(88px, 11vw, 168px);
   }
 
-  .alongside-title-mask,
-  .alongside-line-mask {
-    display: block;
+  .aside-scene {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    row-gap: clamp(24px, 3vw, 40px);
+    align-items: center;
+    color: var(--ink);
+    text-decoration: none;
+    padding-top: clamp(32px, 4vw, 56px);
+    border-top: 1px solid var(--line);
+    min-height: 44px;
+  }
+
+  .aside-scene:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 8px;
+    border-radius: 12px;
+  }
+
+  .aside-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(12px, 1.5vw, 20px);
+    align-self: center;
+  }
+
+  .aside-name {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 800;
+    font-variation-settings: "wdth" 120;
+    font-size: clamp(40px, 5.2vw, 84px);
+    line-height: 0.92;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    overflow-wrap: break-word;
+    min-width: 0;
+    transition: transform 260ms var(--ease-out), color 220ms ease;
+  }
+
+  .aside-role {
+    font-size: clamp(16px, 1.35vw, 21px);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--accent-ink);
+  }
+
+  .aside-line {
+    color: var(--ink-2);
+    font-size: clamp(16px, 1.2vw, 19px);
+    line-height: 1.55;
+    max-width: 44ch;
+  }
+
+  .aside-media {
+    position: relative;
+    min-width: 0;
+  }
+
+  .aside-media-frame {
+    position: relative;
+    width: 100%;
     overflow: hidden;
-    padding-bottom: 6px;
-    line-height: 1.45;
+    border-radius: 20px;
+    background: var(--surface);
+    transform-origin: center center;
   }
 
-  .alongside-title-inner,
-  .alongside-line-inner {
-    display: block;
-    will-change: transform, opacity;
+  .aside-media-photo {
+    position: relative;
+    width: 100%;
+    height: 100%;
   }
 
-  .alongside-row::after {
-    content: "";
+  .aside-media-photo img {
+    object-fit: cover;
+  }
+
+  /* Scene 1: Puzzled (16:9, copy left, media right). */
+  .aside-scene--puzzled .aside-copy {
+    grid-column: 1 / 6;
+  }
+
+  .aside-scene--puzzled .aside-media {
+    grid-column: 6 / 13;
+  }
+
+  .aside-scene--puzzled .aside-media-frame {
+    aspect-ratio: 16 / 9;
+  }
+
+  /* Scene 2: TotalTex (wide factory photo, media left, copy right). */
+  .aside-scene--totaltex .aside-media {
+    grid-column: 1 / 9;
+    grid-row: 1;
+  }
+
+  .aside-scene--totaltex .aside-copy {
+    grid-column: 9 / 13;
+    grid-row: 1;
+  }
+
+  .aside-scene--totaltex .aside-media-frame {
+    aspect-ratio: 16 / 10;
+  }
+
+  /* Scene 3: Handled AI (emotional peak: extra room, taller display scale, tall phone). */
+  .aside-scene--handled {
+    padding-block: clamp(56px, 8vw, 128px);
+  }
+
+  .aside-scene--handled .aside-copy {
+    grid-column: 1 / 7;
+    gap: clamp(16px, 2vw, 26px);
+  }
+
+  .aside-scene--handled .aside-name {
+    font-size: clamp(50px, 7vw, 112px);
+    line-height: 0.88;
+  }
+
+  .aside-scene--handled .aside-line {
+    font-size: clamp(18px, 1.45vw, 22px);
+    max-width: 42ch;
+  }
+
+  .aside-scene--handled .aside-media {
+    grid-column: 8 / 13;
+    display: flex;
+    justify-content: center;
+  }
+
+  .aside-scene--handled .aside-media-frame {
+    width: min(100%, 340px);
+    aspect-ratio: 9 / 19.5;
+    border-radius: 36px;
+    background: #242329;
+    border: 6px solid #242329;
+  }
+
+  /* Scene 4: The studio (overlapping layered shot, media left, copy right). */
+  .aside-scene--studio .aside-media {
+    grid-column: 1 / 8;
+    grid-row: 1;
+    padding: 0 0 28px 28px;
+  }
+
+  .aside-scene--studio .aside-copy {
+    grid-column: 8 / 13;
+    grid-row: 1;
+  }
+
+  .aside-scene--studio .aside-media-frame {
+    aspect-ratio: 16 / 10;
+    z-index: 1;
+  }
+
+  .aside-layer-back {
     position: absolute;
     left: 0;
-    top: 0;
-    width: 100%;
-    height: 1px;
-    background: var(--accent-ink);
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform 750ms cubic-bezier(.16, 1, .3, 1);
+    bottom: 0;
+    width: 82%;
+    height: 82%;
+    border-radius: 20px;
+    background: #2D2C33;
+    z-index: 0;
     pointer-events: none;
   }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .alongside-row:hover::after {
-      transform: scaleX(1);
+  @media (hover: hover) and (pointer: fine) {
+    .aside-scene:hover .aside-name {
+      color: var(--accent-ink);
+      transform: translateX(8px);
+    }
+  }
+
+  @media (max-width: 719px) {
+    .aside-stack {
+      gap: 64px;
+    }
+
+    .aside-scene {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 24px;
+      padding-top: 28px;
+    }
+
+    .aside-scene--handled {
+      padding-block: 40px 20px;
+    }
+
+    .aside-scene--handled .aside-media-frame {
+      width: min(100%, 272px);
+      border-radius: 30px;
+    }
+
+    .aside-scene--studio .aside-media {
+      padding: 0 0 16px 16px;
+    }
+
+    .aside-media {
+      order: -1;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .alongside-row,
-    .alongside-title-inner,
-    .alongside-line-inner {
-      will-change: auto;
+    .aside-name {
+      transition: none;
     }
   }
 }

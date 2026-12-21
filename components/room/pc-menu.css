@@ -1,0 +1,837 @@
+/*
+ * Styles for the PC RGB lighting control panel (components/room/pc-menu.tsx).
+ * Imported by components/room/pc-menu.tsx.
+ * Palette is locked to Ash Form (#18): charcoal #242329, mist #becfd4, copper #df855d.
+ * Composite-only motion (transform and opacity), no backdrop blur over the 3D canvas, no glow.
+ */
+
+@layer components {
+  .pc-menu {
+    --pcm-bg: rgba(36, 35, 41, 0.92);
+    --pcm-surface: rgba(46, 45, 53, 0.92);
+    --pcm-surface-hover: rgba(56, 55, 64, 0.96);
+    --pcm-mist: #becfd4;
+    --pcm-mist-strong: #e8eff1;
+    --pcm-mist-muted: rgba(190, 207, 212, 0.78);
+    --pcm-line: rgba(190, 207, 212, 0.18);
+    --pcm-line-strong: rgba(190, 207, 212, 0.34);
+    --pcm-copper: #df855d;
+    --pcm-charcoal: #242329;
+    --pcm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+    position: fixed;
+    top: 24px;
+    bottom: 24px;
+    left: 24px;
+    z-index: 35;
+    width: min(460px, calc(100vw - 48px));
+    display: flex;
+    flex-direction: column;
+    background: var(--pcm-bg);
+    color: var(--pcm-mist-strong);
+    border: 1px solid var(--pcm-line);
+    border-radius: 18px;
+    font-family: var(--font-body), system-ui, sans-serif;
+    overflow: hidden;
+    outline: none;
+    pointer-events: auto;
+
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 480ms var(--pcm-ease),
+      opacity 480ms var(--pcm-ease);
+  }
+
+  @starting-style {
+    .pc-menu {
+      opacity: 0;
+      transform: translate3d(-24px, 0, 0);
+    }
+  }
+
+  .pc-menu[data-closing="true"] {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+    transition:
+      transform 260ms var(--pcm-ease),
+      opacity 260ms var(--pcm-ease);
+    pointer-events: none;
+  }
+
+  .pc-menu :focus-visible {
+    outline: 2px solid var(--pcm-copper);
+    outline-offset: 2px;
+  }
+
+  /* Sheet handle hidden on desktop, shown on phone bottom sheet. */
+  .pc-menu-handle {
+    display: none;
+  }
+
+  /* Header row: title, power switch and close button. */
+  .pc-menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--pcm-line);
+    flex-shrink: 0;
+  }
+
+  .pc-menu-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+    color: var(--pcm-mist-strong);
+  }
+
+  .pc-menu-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Power toggle switch with 44px minimum touch target. */
+  .pc-menu-power {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 4px 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--pcm-mist);
+    font-size: 13px;
+    font-weight: 500;
+    transition: transform 140ms var(--pcm-ease), color 160ms ease;
+  }
+
+  .pc-menu-power:active {
+    transform: scale(0.97);
+  }
+
+  .pc-menu-switch-track {
+    position: relative;
+    width: 44px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(190, 207, 212, 0.16);
+    border: 1px solid var(--pcm-line-strong);
+    transition: background-color 200ms var(--pcm-ease), border-color 200ms var(--pcm-ease);
+    flex-shrink: 0;
+  }
+
+  .pc-menu-power[aria-checked="true"] .pc-menu-switch-track {
+    background: var(--pcm-copper);
+    border-color: var(--pcm-copper);
+  }
+
+  .pc-menu-switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--pcm-mist-strong);
+    transform: translate3d(0, 0, 0);
+    transition: transform 220ms var(--pcm-ease);
+  }
+
+  .pc-menu-power[aria-checked="true"] .pc-menu-switch-thumb {
+    background: var(--pcm-charcoal);
+    transform: translate3d(18px, 0, 0);
+  }
+
+  .pc-menu-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--pcm-line);
+    background: transparent;
+    color: var(--pcm-mist);
+    transition:
+      transform 140ms var(--pcm-ease),
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .pc-menu-close:active {
+    transform: scale(0.97);
+  }
+
+  /* Scrollable body holds all lighting controls. */
+  .pc-menu-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(190, 207, 212, 0.28) transparent;
+  }
+
+  .pc-menu-scroll[data-power="off"] .pc-menu-controls-dim {
+    opacity: 0.56;
+    transition: opacity 220ms ease;
+  }
+
+  /* Staggered sections on panel entrance. */
+  .pc-menu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      transform 420ms var(--pcm-ease),
+      opacity 420ms var(--pcm-ease);
+    transition-delay: calc(var(--stagger, 0) * 40ms);
+  }
+
+  @starting-style {
+    .pc-menu-section {
+      opacity: 0;
+      transform: translate3d(-12px, 0, 0);
+    }
+  }
+
+  .pc-menu[data-closing="true"] .pc-menu-section {
+    transition-delay: 0ms;
+  }
+
+  .pc-menu-label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pc-menu-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pcm-mist);
+  }
+
+  /* Preset strip: diffused COB-style 4-stop gradients in a 4x2 grid. */
+  .pc-menu-presets {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pc-menu-preset {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 58px;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--pcm-line);
+    background: var(--pcm-surface);
+    color: var(--pcm-mist-strong);
+    text-align: left;
+    transition:
+      transform 140ms var(--pcm-ease),
+      border-color 180ms ease;
+  }
+
+  .pc-menu-preset:active {
+    transform: scale(0.97);
+  }
+
+  .pc-menu-preset[aria-pressed="true"] {
+    border-color: var(--pcm-copper);
+    box-shadow: inset 0 0 0 1px var(--pcm-copper);
+  }
+
+  .pc-menu-swatch {
+    display: block;
+    width: 100%;
+    height: 24px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .pc-menu-preset-name {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--pcm-mist-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Motion mode segmented control with sliding thumb. */
+  .pc-menu-segment {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--pcm-line);
+    background: rgba(24, 23, 28, 0.72);
+    isolation: isolate;
+  }
+
+  .pc-menu-segment-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 5);
+    border-radius: 8px;
+    background: var(--pcm-copper);
+    z-index: 0;
+    pointer-events: none;
+    transition: transform 240ms var(--pcm-ease);
+  }
+
+  .pc-menu-segment-btn {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--pcm-mist);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    transition:
+      color 180ms ease,
+      transform 140ms var(--pcm-ease);
+  }
+
+  .pc-menu-segment-btn:active {
+    transform: scale(0.97);
+  }
+
+  .pc-menu-segment-btn[aria-checked="true"] {
+    color: var(--pcm-charcoal);
+    font-weight: 600;
+  }
+
+  /* Live gradient preview bar driven only by transform and opacity. */
+  .pc-menu-preview {
+    position: relative;
+    height: 16px;
+    border-radius: 999px;
+    border: 1px solid var(--pcm-line);
+    background: #18171c;
+    overflow: hidden;
+  }
+
+  .pc-menu-preview-strip {
+    position: absolute;
+    inset: 0;
+    width: 200%;
+    height: 100%;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .pc-menu-preview-strip[data-mode="flow"] {
+    animation-name: pcm-flow;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .pc-menu-preview-strip[data-mode="breathe"] {
+    width: 100%;
+    animation-name: pcm-breathe;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  .pc-menu-preview-strip[data-mode="comet"] {
+    animation-name: pcm-comet;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+    animation-iteration-count: infinite;
+  }
+
+  .pc-menu-preview-strip[data-mode="pulse"] {
+    width: 100%;
+    animation-name: pcm-pulse;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    animation-iteration-count: infinite;
+  }
+
+  .pc-menu-preview-strip[data-mode="solid"] {
+    width: 100%;
+    animation: none;
+  }
+
+  .pc-menu-preview-strip[data-paused="true"] {
+    animation-play-state: paused;
+  }
+
+  /* Four 44px round colour wells. */
+  .pc-menu-wells {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .pc-menu-well-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pc-menu-well {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--pcm-line-strong);
+    overflow: hidden;
+    transition: transform 140ms var(--pcm-ease), border-color 160ms ease;
+  }
+
+  .pc-menu-well:active {
+    transform: scale(0.97);
+  }
+
+  .pc-menu-well:focus-within {
+    outline: 2px solid var(--pcm-copper);
+    outline-offset: 2px;
+  }
+
+  .pc-menu-well-fill {
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .pc-menu-well-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  .pc-menu-well-hex {
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+    color: var(--pcm-mist-muted);
+    text-transform: uppercase;
+  }
+
+  /* Sliders: speed, brightness and fan speed. */
+  .pc-menu-sliders {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .pc-menu-slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .pc-menu-slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pc-menu-slider-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--pcm-mist-strong);
+  }
+
+  .pc-menu-slider-val {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--pcm-mist);
+    transition: color 140ms ease;
+  }
+
+  .pc-menu-slider-row:focus-within .pc-menu-slider-val,
+  .pc-menu-slider-row[data-dragging="true"] .pc-menu-slider-val {
+    color: var(--pcm-copper);
+  }
+
+  .pc-menu-range-wrap {
+    position: relative;
+    height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .pc-menu-range-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(190, 207, 212, 0.2);
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .pc-menu-range-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--pcm-copper);
+    transform-origin: left center;
+  }
+
+  .pc-menu-range {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .pc-menu-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .pc-menu-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7px;
+    border-radius: 50%;
+    background: var(--pcm-mist-strong);
+    border: 2px solid var(--pcm-charcoal);
+    transition: transform 140ms var(--pcm-ease), background-color 140ms ease;
+  }
+
+  .pc-menu-range:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+    background: var(--pcm-copper);
+  }
+
+  .pc-menu-range::-moz-range-track {
+    height: 4px;
+    background: transparent;
+    border-radius: 999px;
+  }
+
+  .pc-menu-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--pcm-mist-strong);
+    border: 2px solid var(--pcm-charcoal);
+    transition: transform 140ms var(--pcm-ease), background-color 140ms ease;
+  }
+
+  .pc-menu-range:active::-moz-range-thumb {
+    transform: scale(1.12);
+    background: var(--pcm-copper);
+  }
+
+  /* Interactive PC case line diagram for the five lighting zones. */
+  .pc-menu-case {
+    position: relative;
+    border-radius: 14px;
+    border: 1.5px solid var(--pcm-line);
+    background: rgba(24, 23, 28, 0.72);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 200ms ease;
+  }
+
+  .pc-menu-case-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 8px;
+  }
+
+  .pc-menu-case-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pc-menu-case-top-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .pc-menu-zone {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--pcm-line);
+    background: var(--pcm-surface);
+    color: var(--pcm-mist-strong);
+    text-align: left;
+    transition:
+      transform 140ms var(--pcm-ease),
+      border-color 180ms ease,
+      opacity 180ms ease;
+  }
+
+  .pc-menu-zone:active {
+    transform: scale(0.97);
+  }
+
+  .pc-menu-zone-case {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+  }
+
+  .pc-menu-zone-fans {
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    height: 100%;
+  }
+
+  .pc-menu-zone-gpu {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 60px;
+  }
+
+  .pc-menu-zone-ram,
+  .pc-menu-zone-strips {
+    min-height: 76px;
+  }
+
+  .pc-menu-zone-svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .pc-menu-zone-label {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--pcm-mist-strong);
+  }
+
+  .pc-menu-zone[aria-pressed="false"] .pc-menu-zone-label {
+    color: var(--pcm-mist-muted);
+  }
+
+  .pc-menu-zone-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid var(--pcm-line-strong);
+  }
+
+  /* Footer reset button. */
+  .pc-menu-footer {
+    padding-top: 2px;
+  }
+
+  .pc-menu-reset {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--pcm-line-strong);
+    background: transparent;
+    color: var(--pcm-mist-strong);
+    font-size: 14px;
+    font-weight: 500;
+    transition:
+      transform 140ms var(--pcm-ease),
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+
+  .pc-menu-reset:active {
+    transform: scale(0.97);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .pc-menu-close:hover,
+    .pc-menu-reset:hover {
+      border-color: var(--pcm-copper);
+      color: var(--pcm-copper);
+    }
+
+    .pc-menu-preset:hover {
+      border-color: var(--pcm-line-strong);
+    }
+
+    .pc-menu-preset[aria-pressed="true"]:hover {
+      border-color: var(--pcm-copper);
+    }
+
+    .pc-menu-segment-btn:not([aria-checked="true"]):hover {
+      color: var(--pcm-mist-strong);
+    }
+
+    .pc-menu-zone:hover {
+      border-color: var(--pcm-line-strong);
+    }
+
+    .pc-menu-well:hover {
+      border-color: var(--pcm-mist-strong);
+    }
+  }
+
+  /* Phone layout: bottom sheet of 62% height with PC visible above. */
+  @media (max-width: 719px) {
+    .pc-menu {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: auto;
+      height: 62svh;
+      max-height: 62svh;
+      border-radius: 20px 20px 0 0;
+      border-bottom: 0;
+      border-left: 0;
+      border-right: 0;
+    }
+
+    @starting-style {
+      .pc-menu {
+        opacity: 0;
+        transform: translate3d(0, 24px, 0);
+      }
+    }
+
+    .pc-menu[data-closing="true"] {
+      transform: translate3d(0, 24px, 0);
+    }
+
+    .pc-menu-handle {
+      display: block;
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(190, 207, 212, 0.32);
+      margin: 8px auto 0;
+      flex-shrink: 0;
+    }
+
+    .pc-menu-header {
+      padding: 10px 16px 12px;
+    }
+
+    .pc-menu-scroll {
+      padding: 14px 16px 24px;
+      gap: 18px;
+    }
+
+    .pc-menu-presets {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .pc-menu-case-grid {
+      grid-template-columns: minmax(0, 1fr) 88px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pc-menu,
+    .pc-menu[data-closing="true"],
+    .pc-menu-section,
+    .pc-menu-segment-thumb,
+    .pc-menu-switch-thumb {
+      transition: opacity 160ms ease !important;
+      transform: none !important;
+    }
+
+    .pc-menu-preview-strip {
+      animation: none !important;
+      width: 100%;
+    }
+  }
+}
+
+@keyframes pcm-flow {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes pcm-breathe {
+  0%,
+  100% {
+    opacity: 0.34;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes pcm-comet {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.72;
+  }
+}
+
+@keyframes pcm-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  25% {
+    opacity: 1;
+  }
+  65% {
+    opacity: 0.52;
+  }
+}

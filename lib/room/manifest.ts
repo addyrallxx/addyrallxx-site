@@ -4,7 +4,7 @@
 
 export type Vec3 = [number, number, number];
 export type RoomCamera = { pos: Vec3; target: Vec3; fov: number };
-export type RoomAction = "card" | "os" | "notebook";
+export type RoomAction = "card" | "os" | "notebook" | "lights";
 export type RoomHotspotId = "monitor" | "pc" | "e92" | "totaltex" | "puzzled" | "handled" | "fittrack" | "notebook" | "window";
 /** phoneFrame: which phone framing shows this hotspot (default "phone"; "phoneRight" pans there first). */
 export type RoomHotspot = { id: RoomHotspotId; anchor: Vec3; camera: RoomCamera; action: RoomAction; phoneFrame?: "phone" | "phoneRight" };
@@ -30,6 +30,6 @@ export const ROOM_HOTSPOTS: RoomHotspot[] = [
   { id: "puzzled", anchor: [0.03, 1.66, 0.11], camera: { pos: [0.03, 1.66, 0.82], target: [0.03, 1.65, 0.11], fov: 38 }, action: "card" },
   { id: "handled", anchor: [1.22, 0.98, 0.35], camera: { pos: [1.1, 1.05, 0.95], target: [1.22, 0.84, 0.35], fov: 38 }, action: "card", phoneFrame: "phoneRight" },
   { id: "fittrack", anchor: [1.6, 1.7, 0.17], camera: { pos: [1.54, 1.72, 0.88], target: [1.6, 1.69, 0.17], fov: 38 }, action: "card", phoneFrame: "phoneRight" },
-  { id: "pc", anchor: [1.6, 1.28, 0.3], camera: { pos: [1.15, 1.15, 1.35], target: [1.6, 0.98, 0.3], fov: 40 }, action: "card", phoneFrame: "phoneRight" },
+  { id: "pc", anchor: [1.6, 1.28, 0.3], camera: { pos: [0.98, 1.12, 1.3], target: [1.34, 0.98, 0.3], fov: 40 }, action: "lights", phoneFrame: "phoneRight" },
   { id: "window", anchor: [-1.4, 2.3, 0.05], camera: { pos: [-0.9, 1.55, 1.6], target: [-1.4, 1.55, 0], fov: 42 }, action: "card" },
 ];

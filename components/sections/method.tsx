@@ -1,139 +1,107 @@
 "use client";
 
 /*
- * Method section with clip-path settling and three-speed scrubbed parallax across
- * copper index numerals, titles, and body lines.
+ * Method section: three unnumbered editorial rows with masked title rises,
+ * WordReveal bodies, and subtle compositor-only vertical parallax registered
+ * inside onWarm().
  * Rendered by app/page.tsx.
- * Vault techniques: I03 Parallax and I04 progressive row settling (scrub 0.8).
  */
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { METHOD } from "@/lib/content";
-import { SectionReveal } from "@/components/ui/section-reveal";
+import { WordReveal, runOnWarm } from "@/components/ui/word-reveal";
 import "./method.css";
 
-/** Renders the How I work section with scrubbed clip-path morph and parallax depth. */
+/** Renders the How I work rows without index numbers, using WordReveal on bodies. */
 export function Method() {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const el = root.current;
     if (!el) return;
 
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const rows = Array.from(el.querySelectorAll<HTMLElement>(".method-row"));
-      const mobile = innerWidth < 720;
-      rows.forEach(row => {
-        const numeral = row.querySelector<HTMLElement>(".method-numeral");
-        const title = row.querySelector<HTMLElement>(".method-title-inner");
-        const body = row.querySelector<HTMLElement>(".method-body-inner");
+    let media: gsap.MatchMedia | undefined;
+    const cancel = runOnWarm(() => {
+      gsap.registerPlugin(ScrollTrigger);
+      media = gsap.matchMedia();
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const rows = Array.from(el.querySelectorAll<HTMLElement>(".method-row"));
+        const mobile = innerWidth < 720;
 
-        // Compositor-only transform/opacity settle avoids per-frame clip-path repaints.
-        gsap.fromTo(
-          row,
-          { y: mobile ? 14 : 22 },
-          {
-            y: 0,
-            ease: "none",
-            scrollTrigger: {
-              trigger: row,
-              start: "top 92%",
-              end: "top 64%",
-              scrub: 0.75,
-            },
-          },
-        );
+        rows.forEach(row => {
+          const title = row.querySelector<HTMLElement>(".method-title-inner");
+          const body = row.querySelector<HTMLElement>(".method-body-wrap");
 
-        // Numeral travels fastest, title middle, body slowest for tactile depth.
-        if (numeral) {
-          gsap.fromTo(
-            numeral,
-            { y: mobile ? 14 : 24 },
-            {
-              y: mobile ? -8 : -16,
-              ease: "none",
-              scrollTrigger: {
-                trigger: row,
-                start: "top bottom",
-                end: "bottom top",
-                scrub: 0.8,
+          if (title) {
+            gsap.fromTo(
+              title,
+              { yPercent: 100 },
+              {
+                yPercent: 0,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: row,
+                  start: "top 90%",
+                  end: "top 60%",
+                  scrub: 0.45,
+                },
               },
-            },
-          );
-        }
+            );
+          }
 
-        if (title) {
-          gsap.fromTo(
-            title,
-            { yPercent: 100 },
-            {
-              yPercent: 0,
-              ease: "none",
-              scrollTrigger: {
-                trigger: row,
-                start: "top 92%",
-                end: "top 62%",
-                scrub: 0.75,
+          if (body) {
+            gsap.fromTo(
+              body,
+              { y: mobile ? 10 : 20 },
+              {
+                y: mobile ? -4 : -8,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: row,
+                  start: "top 92%",
+                  end: "bottom 35%",
+                  scrub: 0.5,
+                },
               },
-            },
-          );
-        }
-
-        if (body) {
-          gsap.fromTo(
-            body,
-            { y: mobile ? 16 : 28 },
-            {
-              y: mobile ? -4 : -6,
-              ease: "none",
-              scrollTrigger: {
-                trigger: row,
-                start: "top 92%",
-                end: "bottom 40%",
-                scrub: 0.85,
-              },
-            },
-          );
-        }
+            );
+          }
+        });
       });
     });
 
-    return () => media.revert();
+    return () => {
+      cancel();
+      media?.revert();
+    };
   }, []);
 
   return (
-    <section id="method" ref={root} className="home-section method-section" aria-labelledby="method-heading">
-      <SectionReveal>
+    <section
+      id="method"
+      ref={root}
+      className="home-section method-section"
+      aria-labelledby="method-heading"
+    >
+      <div className="method-container">
         <h2 id="method-heading" className="sr-only">
           {METHOD.label}
         </h2>
-        <div className="index-list">
-          {METHOD.items.map((item, i) => (
-            <div
-              className="index-row method-row"
-              key={item.title}
-              style={{ "--row-index": i } as React.CSSProperties}
-            >
-              <span className="t-label index-number method-numeral">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <h3 className="t-title">
+        <div className="method-list">
+          {METHOD.items.map(item => (
+            <div className="method-row" key={item.title}>
+              <h3 className="method-title">
                 <span className="method-title-mask">
                   <span className="method-title-inner">{item.title}</span>
                 </span>
               </h3>
-              <p className="t-body section-body" data-custom-reveal>
-                <span className="method-body-mask">
-                  <span className="method-body-inner">{item.body}</span>
-                </span>
-              </p>
+              <div className="method-body-wrap">
+                <WordReveal as="p" text={item.body} className="t-body method-body" />
+              </div>
             </div>
           ))}
         </div>
-      </SectionReveal>
+      </div>
     </section>
   );
 }

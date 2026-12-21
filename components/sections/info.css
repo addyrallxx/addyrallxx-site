@@ -1,172 +1,207 @@
 /*
- * Info section styles: sticky profile column, timeline progress track, and
- * scrubbed chapter depth on Ash Form mist ground (#D9E3E4).
+ * Info section styles: Ash Form mist ground (#D9E3E4), display-size WordReveal
+ * bio, rising 2028 numeral masked by counter-transform, and a pinned desktop
+ * chapter sequence that degrades cleanly to vertical flow on phones and under
+ * reduced motion.
  * Imported by components/sections/info.tsx.
  */
-@layer theme, base, components, utilities;
 @layer components {
   .info-section {
     background: #D9E3E4;
+    color: var(--ink);
+    padding-block: clamp(88px, 10vw, 152px) clamp(72px, 8vw, 128px);
     scroll-margin-top: 96px;
-    padding-top: 112px;
-    will-change: transform, opacity;
   }
 
-  .info-profile {
-    grid-column: 1 / 6;
-    align-self: start;
-    position: sticky;
-    top: 112px;
+  .info-container {
+    max-width: 1440px;
+    margin-inline: auto;
   }
 
-  .info-year {
-    font-family: var(--font-display), sans-serif;
-    font-size: clamp(90px, 12vw, 200px);
-    line-height: .95;
-    font-weight: 800;
-    letter-spacing: -.08em;
-    overflow: hidden;
-    padding-right: .08em;
-    color: var(--accent-ink);
-  }
-
-  .info-year-digit {
-    display: inline-block;
-    will-change: transform;
-  }
-
-  .info-year-label {
-    margin-top: 20px;
-    color: var(--ink-2);
-  }
-
-  .info-profile .info-bio {
-    margin-top: clamp(24px, 4vw, 56px);
+  .info-bio-wrap {
     max-width: 34ch;
   }
 
-  .info-lists {
+  .info-bio-display {
+    font-family: var(--font-body), sans-serif;
+    font-size: clamp(26px, 3.2vw, 48px);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .info-year-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: clamp(16px, 3vw, 44px);
+    margin-top: clamp(56px, 8vw, 120px);
+    padding-bottom: clamp(48px, 7vw, 96px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .info-year-numeral {
     position: relative;
-    padding-left: 32px;
+    display: inline-block;
+    font-family: var(--font-display), sans-serif;
+    font-size: clamp(104px, 18vw, 280px);
+    font-weight: 800;
+    font-variation-settings: "wdth" 120;
+    line-height: 0.84;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
   }
 
-  .info-timeline {
-    position: absolute;
-    left: 0;
-    top: 5px;
-    bottom: 0;
-    width: 1px;
-    background: rgb(36 35 41 / .15);
-  }
-
-  .info-timeline-progress {
+  .info-year-base {
     display: block;
-    width: 100%;
-    height: 100%;
-    background: var(--accent-ink);
-    transform-origin: top;
+    color: rgb(36 35 41 / 0.14);
+  }
+
+  .info-year-fill-clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .info-year-fill-inner {
+    display: block;
+    color: var(--ink);
+  }
+
+  .info-year-label {
+    font-size: clamp(16px, 1.3vw, 20px);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--ink-2);
+    padding-bottom: clamp(6px, 1vw, 18px);
+  }
+
+  .info-chapters-stage {
+    max-width: 1440px;
+    margin-inline: auto;
+    margin-top: clamp(48px, 6vw, 88px);
+  }
+
+  .info-chapters-grid {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(48px, 7vw, 88px);
   }
 
   .info-chapter {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    row-gap: 20px;
+    align-items: center;
+  }
+
+  .info-chapter-media {
+    grid-column: 1 / 7;
+    min-width: 0;
+  }
+
+  .info-chapter-frame {
     position: relative;
-    will-change: transform, opacity;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #BECFD4;
   }
 
-  .info-node {
-    position: absolute;
-    left: -36px;
-    top: 4px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--accent-ink);
+  .info-chapter-frame img {
+    object-fit: cover;
   }
 
-  .info-index {
-    display: inline-block;
-    margin-right: 14px;
-    color: var(--accent-ink);
+  .info-chapter-copy {
+    grid-column: 8 / 13;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(12px, 1.4vw, 18px);
   }
 
-  .info-chapter h3 {
-    padding-bottom: 10px;
+  .info-chapter-label {
+    font-size: clamp(14px, 1.1vw, 16px);
+    font-weight: 500;
+    color: var(--ink-2);
   }
 
-  .info-chapter .info-row {
-    padding-block: 14px;
-    line-height: 1.6;
-    transition: transform 700ms cubic-bezier(.16, 1, .3, 1);
+  .info-chapter-title {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 800;
+    font-variation-settings: "wdth" 115;
+    font-size: clamp(28px, 3.2vw, 48px);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    overflow-wrap: break-word;
+    min-width: 0;
   }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .info-row:hover {
-      transform: translateX(6px);
+  .info-chapter-body {
+    font-size: clamp(17px, 1.3vw, 20px);
+    line-height: 1.55;
+    color: var(--ink-2);
+    max-width: 40ch;
+  }
+
+  /* Desktop pinned sequence: stack media on left and copy on right inside 100svh stage. */
+  @media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
+    .info-chapters-stage {
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      margin-top: 0;
     }
-  }
 
-  @media (max-width: 767px) {
-    .info-section {
-      padding-top: 96px;
+    .info-chapters-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--gutter);
+      align-items: center;
+      gap: 0 var(--gutter);
+    }
+
+    .info-chapter {
+      display: contents;
+    }
+
+    .info-chapter-media {
+      grid-column: 1 / 7;
+      grid-row: 1;
+    }
+
+    .info-chapter-copy {
+      grid-column: 8 / 13;
+      grid-row: 1;
     }
   }
 
   @media (max-width: 719px) {
-    .info-profile {
-      position: static;
+    .info-year-band {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
     }
 
-    .info-year {
-      font-size: 29vw;
+    .info-year-numeral {
+      font-size: 28vw;
     }
 
-    .info-profile .info-bio {
-      max-width: none;
-    }
-
-    .info-chapter .info-row {
-      font-size: 16px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .info-section,
-    .info-year-digit,
     .info-chapter {
-      will-change: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 18px;
     }
 
-    .info-profile {
-      position: static;
+    .info-chapter-frame {
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
     }
-
-    .info-chapter .info-row {
-      transition: none;
-    }
-  }
-
-  .info-title .info-mask {
-    display: inline-block;
-    overflow: hidden;
-    vertical-align: top;
-    padding-bottom: max(6px, .12em);
-    margin-bottom: -6px;
-  }
-
-  .info-title .info-char {
-    display: inline-block;
-  }
-
-  .info-lists li {
-    position: relative;
-    padding-top: 10px;
-    list-style: none;
-  }
-
-  .info-lists .info-rule {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 1px;
-    background: var(--line);
-    transform-origin: left center;
   }
 }

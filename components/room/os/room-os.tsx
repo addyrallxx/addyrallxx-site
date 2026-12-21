@@ -1,10 +1,19 @@
 "use client";
-// Room OS: full-screen Meridian desktop interface opened from the monitor hotspot (docs/ROOM.md section 5).
-// Called by components/room/room-scene.tsx.
+// Room OS: calm macOS-class Meridian desktop opened from the monitor hotspot.
+// Called by components/room/room-scene.tsx. Exports RoomOS({ open, onClose }).
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
 import { ROOM } from "../../../lib/content";
+import { DesktopDock } from "./dock";
+import { createOsFrameLoop } from "./motion";
 import { OS_STRINGS } from "./os-strings";
 import { TerminalView } from "./terminal";
 import {
@@ -12,35 +21,50 @@ import {
   DesktopWindow,
   ProjectsWindowContent,
   type WindowId,
+  type WindowRect,
 } from "./windows";
 import "./room-os.css";
 
-type WindowRect = { x: number; y: number; width: number; height: number };
+// Calgary blue hour backdrop layers from public/room/backdrop (sharpest skyline over Rockies and sky).
+const WALLPAPER_LAYERS = [
+  "/room/backdrop/sky.webp",
+  "/room/backdrop/mountains-far.webp",
+  "/room/backdrop/city.webp",
+] as const;
 
-// Tiled starting layout for the current viewport: projects on the left, assistant over terminal on the right.
-// Windows stay draggable and can overlap afterwards. Phones ignore these (CSS stacks them).
-function initialRects(): Record<WindowId, WindowRect> {
-  const w = typeof window === "undefined" ? 1440 : window.innerWidth;
-  const h = (typeof window === "undefined" ? 900 : window.innerHeight) - 56;
-  const gap = 20;
-  const pw = Math.min(560, Math.round(w * 0.4));
-  const rx = 24 + pw + gap;
-  const rw = Math.min(560, Math.max(320, w - rx - 24));
-  const ah = Math.min(330, Math.round(h * 0.45));
-  return {
-    projects: { x: 24, y: 20, width: pw, height: Math.max(360, h - 40) },
-    assistant: { x: rx, y: 20, width: rw, height: ah },
-    terminal: { x: rx, y: 20 + ah + gap, width: rw, height: Math.max(240, h - ah - 20 - gap - 20) },
-  };
+// Warm the wallpaper images as soon as this chunk loads during the monitor camera fly-in so frame 0 has no black flash.
+if (typeof window !== "undefined") {
+  for (const src of WALLPAPER_LAYERS) {
+    const img = new Image();
+    img.decoding = "sync";
+    img.src = src;
+  }
 }
-
-const WINDOW_IDS: WindowId[] = ["projects", "terminal", "assistant"];
 
 // Selector covering standard keyboard-focusable controls for the modal focus trap.
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Formats local wall-clock time as HH:mm for the top bar.
+// Subscribes to the user's reduced-motion preference without calling setState inside an effect.
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  media.addEventListener("change", onStoreChange);
+  return () => media.removeEventListener("change", onStoreChange);
+}
+
+// Reads current reduced-motion preference on the client.
+function getReducedMotionSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Matches server render default for reduced motion.
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
+
+// Formats local wall-clock time as HH:mm for the menu bar.
 function formatLocalClock(): string {
   return new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
@@ -49,65 +73,99 @@ function formatLocalClock(): string {
   }).format(new Date());
 }
 
-// Clamps a dragged window position so its title bar always remains reachable inside the stage.
-function clampWindowPosition(
-  x: number,
-  y: number,
-  width: number,
-  stageWidth: number,
-  stageHeight: number,
-): { x: number; y: number } {
-  const minVisible = 120;
-  const maxX = Math.max(0, stageWidth - minVisible);
-  const minX = Math.min(0, -(width - minVisible));
-  const maxY = Math.max(0, stageHeight - 48);
+// Computes centred hero placement for Projects and balanced desktop placements for Terminal and Assistant.
+function computeInitialRects(): Record<WindowId, WindowRect> {
+  const vw = typeof window === "undefined" ? 1440 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 900 : window.innerHeight;
+  const stageH = Math.max(420, vh - 108);
+
+  const projW = Math.min(1040, Math.max(640, vw - 96));
+  const projH = Math.min(680, Math.max(400, stageH - 36));
+  const projX = Math.max(16, Math.round((vw - projW) * 0.5));
+  const projY = Math.max(12, Math.round((stageH - projH) * 0.5));
+
+  const termW = Math.min(620, Math.max(420, vw - 120));
+  const termH = Math.min(420, Math.max(300, stageH - 120));
+  const termX = Math.max(24, Math.round((vw - termW) * 0.5) - 48);
+  const termY = Math.max(20, Math.round((stageH - termH) * 0.5) + 24);
+
+  const asstW = Math.min(520, Math.max(380, vw - 120));
+  const asstH = Math.min(430, Math.max(320, stageH - 120));
+  const asstX = Math.max(24, Math.round((vw - asstW) * 0.5) + 56);
+  const asstY = Math.max(20, Math.round((stageH - asstH) * 0.5) - 18);
+
   return {
-    x: Math.min(maxX, Math.max(minX, Math.round(x))),
-    y: Math.min(maxY, Math.max(0, Math.round(y))),
+    projects: { x: projX, y: projY, width: projW, height: projH },
+    terminal: { x: termX, y: termY, width: termW, height: termH },
+    assistant: { x: asstX, y: asstY, width: asstW, height: asstH },
   };
 }
 
-// Mounts the OS only while open so every visit starts fresh (clock, layout, window state).
+// Mounts the OS only while open so every visit starts fresh on the centred Projects gallery.
 export function RoomOS({ open, onClose }: { open: boolean; onClose: () => void }) {
   return open ? <RoomOSInner onClose={onClose} /> : null;
 }
 
-// Full-screen Meridian OS overlay with focus trapping, Escape exit, draggable windows and phone stack fallback.
+// Full-screen Meridian desktop overlay: instant Calgary blue hour wallpaper, 120 ms chrome arrival, spring dock and windows.
 function RoomOSInner({ onClose }: { onClose: () => void }) {
-  const open = true;
   const router = useRouter();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-
-  const [clock, setClock] = useState<string>(() => formatLocalClock());
-  const [rects, setRects] = useState<Record<WindowId, WindowRect>>(initialRects);
-  // Projects sits on top by default as the recruiter fast path.
-  const [order, setOrder] = useState<WindowId[]>(["assistant", "terminal", "projects"]);
-  const [visible, setVisible] = useState<Record<WindowId, boolean>>({
-    projects: true,
-    terminal: true,
-    assistant: true,
+  const dockIconsRef = useRef<Record<WindowId, HTMLButtonElement | null>>({
+    projects: null,
+    terminal: null,
+    assistant: null,
   });
 
-  // Refresh the local clock while the OS is open.
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot,
+  );
+
+  // Single shared requestAnimationFrame loop for dock springs and window drag momentum.
+  const frameLoop = useMemo(() => createOsFrameLoop(), []);
+  useEffect(() => () => frameLoop.dispose(), [frameLoop]);
+
+  const [entered, setEntered] = useState(reducedMotion);
+  const [clock, setClock] = useState<string>(() => formatLocalClock());
+  const [initialRects] = useState<Record<WindowId, WindowRect>>(computeInitialRects);
+
+  // First view: only the hero Projects gallery is open at centre; Terminal and Assistant stay in the dock.
+  const [openState, setOpenState] = useState<Record<WindowId, boolean>>({
+    projects: true,
+    terminal: false,
+    assistant: false,
+  });
+  const [order, setOrder] = useState<WindowId[]>(["assistant", "terminal", "projects"]);
+
+  // Trigger menu bar and dock entrance on the next frame (CSS applies the 120 ms delay so frame 0 is pure wallpaper).
   useEffect(() => {
-    if (!open) return;
+    if (reducedMotion) {
+      setEntered(true);
+      return;
+    }
+    const id = window.requestAnimationFrame(() => {
+      setEntered(true);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [reducedMotion]);
+
+  // Keep the local clock current while the desktop is open.
+  useEffect(() => {
     const timer = window.setInterval(() => {
       setClock(formatLocalClock());
     }, 15000);
     return () => window.clearInterval(timer);
-  }, [open]);
+  }, []);
 
-  // Trap focus inside the dialog while open, handle Escape, and restore focus on close.
+  // Trap keyboard focus inside the dialog, handle Escape exit and restore focus on close.
   useEffect(() => {
-    if (!open) return;
-
     returnFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    // Move initial focus to the Back to the room control so keyboard users have an immediate exit.
     backButtonRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -123,7 +181,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
 
       const focusables = Array.from(
         root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => el.offsetParent !== null);
+      ).filter((el) => el.offsetParent !== null && el.tabIndex >= 0);
 
       if (focusables.length === 0) {
         event.preventDefault();
@@ -150,47 +208,76 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
       document.removeEventListener("keydown", handleKeyDown);
       returnFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [onClose]);
 
-  // Brings a window to the front of the z-index stack.
-  const focusWindow = useCallback((id: WindowId) => {
-    setOrder((prev) => (prev[prev.length - 1] === id ? prev : [...prev.filter((w) => w !== id), id]));
+  // Registers each dock button element so windows can anchor their transform-origin to their icon.
+  const registerIconEl = useCallback((id: WindowId, el: HTMLButtonElement | null) => {
+    dockIconsRef.current[id] = el;
   }, []);
 
-  // Moves a dragged window within the stage bounds.
-  const moveWindow = useCallback((id: WindowId, nextX: number, nextY: number) => {
+  // Computes a window's transform-origin relative to its top-left corner pointing at its dock icon centre.
+  const getDockOrigin = useCallback((id: WindowId, winX: number, winY: number) => {
+    const icon = dockIconsRef.current[id];
     const stage = stageRef.current;
-    const stageWidth = stage ? stage.clientWidth : window.innerWidth;
-    const stageHeight = stage ? stage.clientHeight : window.innerHeight - 56;
-
-    setRects((prev) => {
-      const current = prev[id];
-      const clamped = clampWindowPosition(nextX, nextY, current.width, stageWidth, stageHeight);
-      if (clamped.x === current.x && clamped.y === current.y) return prev;
-      return { ...prev, [id]: { ...current, x: clamped.x, y: clamped.y } };
-    });
+    if (!icon || !stage) {
+      return { ox: 320, oy: 520 };
+    }
+    const iconRect = icon.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const iconCenterX = iconRect.left + iconRect.width * 0.5 - stageRect.left;
+    const iconCenterY = iconRect.top + iconRect.height * 0.5 - stageRect.top;
+    return {
+      ox: iconCenterX - winX,
+      oy: iconCenterY - winY,
+    };
   }, []);
 
-  // Hides a window on desktop; users can reopen it from the top bar.
+  // Raises a window to the top of the z-order stack.
+  const focusWindow = useCallback((id: WindowId) => {
+    setOrder((prev) =>
+      prev[prev.length - 1] === id ? prev : [...prev.filter((w) => w !== id), id],
+    );
+  }, []);
+
+  // Minimises a window back to its dock icon.
   const hideWindow = useCallback((id: WindowId) => {
-    setVisible((prev) => ({ ...prev, [id]: false }));
+    setOpenState((prev) => (prev[id] ? { ...prev, [id]: false } : prev));
   }, []);
 
-  // Toggles a window from the top bar, bringing it to front when shown.
-  function handleTaskbarClick(id: WindowId) {
-    if (!visible[id]) {
-      setVisible((prev) => ({ ...prev, [id]: true }));
-      focusWindow(id);
-      return;
-    }
-    if (order[order.length - 1] === id) {
-      hideWindow(id);
-    } else {
-      focusWindow(id);
-    }
-  }
+  // Opens a minimised app, focuses a background app, or minimises the active app (and acts as sheet switcher on phones).
+  const handleSelectApp = useCallback(
+    (id: WindowId) => {
+      const isPhone = typeof window !== "undefined" && window.innerWidth <= 767;
+      if (isPhone) {
+        setOpenState((prev) => {
+          const nextOpen = !prev[id];
+          return {
+            projects: id === "projects" ? nextOpen : false,
+            terminal: id === "terminal" ? nextOpen : false,
+            assistant: id === "assistant" ? nextOpen : false,
+          };
+        });
+        focusWindow(id);
+        return;
+      }
 
-  // Navigates to a project route from the terminal and closes the overlay.
+      if (!openState[id]) {
+        setOpenState((prev) => ({ ...prev, [id]: true }));
+        focusWindow(id);
+        return;
+      }
+
+      const openOrder = order.filter((w) => openState[w]);
+      if (openOrder[openOrder.length - 1] === id) {
+        hideWindow(id);
+      } else {
+        focusWindow(id);
+      }
+    },
+    [focusWindow, hideWindow, openState, order],
+  );
+
+  // Navigates to a project route from the terminal and closes the desktop overlay.
   const handleTerminalNavigate = useCallback(
     (href: string) => {
       onClose();
@@ -199,7 +286,9 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
     [onClose, router],
   );
 
-  const activeWindow = order[order.length - 1];
+  const openOrder = order.filter((id) => openState[id]);
+  const activeWindow: WindowId | null =
+    openOrder.length > 0 ? openOrder[openOrder.length - 1] : null;
 
   return (
     <div
@@ -209,27 +298,47 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
       aria-label={OS_STRINGS.dialogLabel}
       className="ros-root"
     >
-      <header className="ros-topbar">
-        <div className="ros-brand">
-          <span className="ros-brand-mark" aria-hidden="true" />
-          <span>{OS_STRINGS.brand}</span>
+      {/* Frame 0 wallpaper: Calgary blue hour backdrop from public/room/backdrop, cover, no gradients on top. */}
+      <div className="ros-wallpaper" aria-hidden="true">
+        <img
+          src={WALLPAPER_LAYERS[0]}
+          alt=""
+          className="ros-wallpaper-layer ros-wallpaper-sky"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+        />
+        <img
+          src={WALLPAPER_LAYERS[1]}
+          alt=""
+          className="ros-wallpaper-layer ros-wallpaper-mountains"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+        />
+        <img
+          src={WALLPAPER_LAYERS[2]}
+          alt=""
+          className="ros-wallpaper-layer ros-wallpaper-city"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+        />
+      </div>
+
+      {/* Thin macOS-class menu bar arriving 120 ms after wallpaper. */}
+      <header className="ros-menubar" data-entered={entered ? "true" : "false"}>
+        <div className="ros-menubar-left">
+          <div className="ros-brand">
+            <span className="ros-brand-mark" aria-hidden="true" />
+            <span>{OS_STRINGS.brand}</span>
+          </div>
+          {activeWindow && (
+            <span className="ros-active-app">{OS_STRINGS.windows[activeWindow]}</span>
+          )}
         </div>
 
-        <nav className="ros-taskbar" aria-label={OS_STRINGS.taskbarLabel}>
-          {WINDOW_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              className="ros-task-btn"
-              aria-pressed={visible[id]}
-              onClick={() => handleTaskbarClick(id)}
-            >
-              {OS_STRINGS.windows[id]}
-            </button>
-          ))}
-        </nav>
-
-        <div className="ros-topbar-right">
+        <div className="ros-menubar-right">
           <time className="ros-clock" aria-label={OS_STRINGS.clockLabel}>
             {clock}
           </time>
@@ -244,61 +353,81 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
         </div>
       </header>
 
-      <main ref={stageRef} className="ros-stage">
-        {visible.projects && (
-          <DesktopWindow
-            id="projects"
-            title={OS_STRINGS.windows.projects}
-            x={rects.projects.x}
-            y={rects.projects.y}
-            width={rects.projects.width}
-            height={rects.projects.height}
-            zIndex={10 + order.indexOf("projects")}
-            isActive={activeWindow === "projects"}
-            onFocus={focusWindow}
-            onMove={moveWindow}
-            onHide={hideWindow}
-          >
-            <ProjectsWindowContent onOpenLink={onClose} />
-          </DesktopWindow>
-        )}
+      {/* Desktop stage hosting draggable windows on desktop and bottom sheets on phones. */}
+      <main
+        ref={stageRef}
+        className="ros-stage"
+        data-entered={entered ? "true" : "false"}
+      >
+        <DesktopWindow
+          id="projects"
+          title={OS_STRINGS.windows.projects}
+          initialRect={initialRects.projects}
+          zIndex={10 + order.indexOf("projects")}
+          isOpen={openState.projects}
+          isActive={activeWindow === "projects"}
+          reducedMotion={reducedMotion}
+          frameLoop={frameLoop}
+          stageRef={stageRef}
+          getDockOrigin={getDockOrigin}
+          onFocus={focusWindow}
+          onHide={hideWindow}
+        >
+          <ProjectsWindowContent
+            isOpen={openState.projects}
+            reducedMotion={reducedMotion}
+            onOpenLink={onClose}
+          />
+        </DesktopWindow>
 
-        {visible.assistant && (
-          <DesktopWindow
-            id="assistant"
-            title={OS_STRINGS.windows.assistant}
-            x={rects.assistant.x}
-            y={rects.assistant.y}
-            width={rects.assistant.width}
-            height={rects.assistant.height}
-            zIndex={10 + order.indexOf("assistant")}
-            isActive={activeWindow === "assistant"}
-            onFocus={focusWindow}
-            onMove={moveWindow}
-            onHide={hideWindow}
-          >
-            <AssistantWindowContent />
-          </DesktopWindow>
-        )}
+        <DesktopWindow
+          id="terminal"
+          title={OS_STRINGS.windows.terminal}
+          initialRect={initialRects.terminal}
+          zIndex={10 + order.indexOf("terminal")}
+          isOpen={openState.terminal}
+          isActive={activeWindow === "terminal"}
+          reducedMotion={reducedMotion}
+          frameLoop={frameLoop}
+          stageRef={stageRef}
+          getDockOrigin={getDockOrigin}
+          onFocus={focusWindow}
+          onHide={hideWindow}
+        >
+          <TerminalView onNavigate={handleTerminalNavigate} />
+        </DesktopWindow>
 
-        {visible.terminal && (
-          <DesktopWindow
-            id="terminal"
-            title={OS_STRINGS.windows.terminal}
-            x={rects.terminal.x}
-            y={rects.terminal.y}
-            width={rects.terminal.width}
-            height={rects.terminal.height}
-            zIndex={10 + order.indexOf("terminal")}
-            isActive={activeWindow === "terminal"}
-            onFocus={focusWindow}
-            onMove={moveWindow}
-            onHide={hideWindow}
-          >
-            <TerminalView onNavigate={handleTerminalNavigate} />
-          </DesktopWindow>
-        )}
+        <DesktopWindow
+          id="assistant"
+          title={OS_STRINGS.windows.assistant}
+          initialRect={initialRects.assistant}
+          zIndex={10 + order.indexOf("assistant")}
+          isOpen={openState.assistant}
+          isActive={activeWindow === "assistant"}
+          reducedMotion={reducedMotion}
+          frameLoop={frameLoop}
+          stageRef={stageRef}
+          getDockOrigin={getDockOrigin}
+          onFocus={focusWindow}
+          onHide={hideWindow}
+        >
+          <AssistantWindowContent
+            isOpen={openState.assistant}
+            reducedMotion={reducedMotion}
+          />
+        </DesktopWindow>
       </main>
+
+      {/* Spring-magnified dock arriving 120 ms after wallpaper; becomes bottom bar on phones. */}
+      <DesktopDock
+        openState={openState}
+        activeWindow={activeWindow}
+        reducedMotion={reducedMotion}
+        entered={entered}
+        frameLoop={frameLoop}
+        onSelectApp={handleSelectApp}
+        registerIconEl={registerIconEl}
+      />
     </div>
   );
 }

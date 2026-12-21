@@ -22,6 +22,14 @@
     isolation: isolate;
   }
 
+  /* Reserve the final pinned height on desktop from first paint so onWarm() creates the pin with zero layout shift. */
+  @media (min-width: 768px) {
+    .wc-root {
+      --wc-pin-scroll: 805vh;
+      min-height: calc(100vh + var(--wc-pin-scroll));
+    }
+  }
+
   /* Stage holds slides stacked when pinned on desktop, or stacked vertically otherwise. */
   .wc-stage {
     position: relative;
@@ -37,6 +45,14 @@
     display: flex;
     align-items: center;
     background: var(--wc-bg);
+    box-sizing: border-box;
+  }
+
+  /* Counter-scaled child used during desktop pinned window expansion; transparent pass-through otherwise. */
+  .wc-slide-counter {
+    width: 100%;
+    display: flex;
+    align-items: center;
     box-sizing: border-box;
   }
 
@@ -439,18 +455,29 @@
     z-index: 1;
   }
 
-  /* Desktop pinned stage state, armed only by client effect. */
+  /* Desktop pinned stage state, armed by onWarm() on mount. */
   .wc-root[data-pinned="true"] .wc-stage {
-    height: 100svh;
+    height: 100vh;
     overflow: hidden;
   }
 
   .wc-root[data-pinned="true"] .wc-slide {
     position: absolute;
     inset: 0;
-    height: 100svh;
-    padding-right: calc(var(--wc-gutter) + 64px);
+    min-height: 0;
+    height: 100vh;
+    padding: 0;
+    border-radius: 16px;
     overflow: hidden;
+    transform-origin: 50% 64.6341%;
+  }
+
+  .wc-root[data-pinned="true"] .wc-slide-counter {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    padding: clamp(56px, 8svh, 96px) calc(var(--wc-gutter) + 64px) clamp(56px, 8svh, 96px) var(--wc-gutter);
+    transform-origin: 50% 64.6341%;
   }
 
   .wc-root[data-pinned="true"] .wc-slide[data-hidden="true"] {
@@ -618,8 +645,12 @@
     }
   }
 
-  /* Reduced motion: settled vertical stack, no clipping or pin. */
+  /* Reduced motion: settled vertical stack, no clipping, scaling, or pin. */
   @media (prefers-reduced-motion: reduce) {
+    .wc-root {
+      min-height: auto !important;
+    }
+
     .wc-stage {
       height: auto !important;
       overflow: visible !important;
@@ -629,10 +660,21 @@
       position: relative !important;
       inset: auto !important;
       min-height: auto;
-      padding: 56px var(--wc-gutter);
+      height: auto !important;
+      padding: 56px var(--wc-gutter) !important;
+      border-radius: 0 !important;
       clip-path: none !important;
+      transform: none !important;
       visibility: visible !important;
       pointer-events: auto !important;
+    }
+
+    .wc-slide-counter {
+      position: relative !important;
+      inset: auto !important;
+      height: auto !important;
+      padding: 0 !important;
+      transform: none !important;
     }
 
     .wc-dim {

@@ -7,8 +7,11 @@ import { gsap } from "gsap";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { ROOM_CAMERAS, ROOM_HOTSPOTS, type RoomCamera, type RoomHotspotId, type Vec3 } from "@/lib/room/manifest";
-import { buildE92, buildLights, buildNotebook, buildPc, buildShell, buildTotaltex, PAL } from "./greybox";
+import { buildLights, buildShell, PAL } from "./greybox";
 import { createWindowLayer } from "./window-layer";
+import { createRgb, rgbPart } from "./rgb";
+import { batchStatic } from "./batch";
+import type { RgbState } from "@/lib/room/rgb-state";
 
 let decodingRooms = 0;
 const { useWorkers: setMeshoptWorkerCount } = MeshoptDecoder;
@@ -30,6 +33,9 @@ export type RoomEngine = {
   panTo: (f: "phone" | "phoneRight") => void;
   setScroll: (s: number) => void;
   setVisible: (v: boolean) => void;
+  setRgb: (state: RgbState) => void;
+  /** Where the notebook cover sits on screen right now, in viewport pixels. */
+  notebookRect: () => { x: number; y: number; w: number; h: number } | null;
   dispose: () => void;
 };
 
@@ -64,7 +70,8 @@ const V2_CAMERA_OVERRIDES: Partial<Record<RoomHotspotId, RoomCamera>> = {
   puzzled: { pos: [PUZZLED_SHELF_POS.x, 1.66, 0.82], target: [PUZZLED_SHELF_POS.x, 1.65, PUZZLED_SHELF_POS.z], fov: 38 },
   totaltex: { pos: [TOTALTEX_SHELF_POS.x, 1.68, 1.15], target: [TOTALTEX_SHELF_POS.x + 0.06, 1.63, TOTALTEX_SHELF_POS.z], fov: 38 },
   fittrack: { pos: [TABLET_SHELF_POS.x - 0.06, 1.72, 0.88], target: [TABLET_SHELF_POS.x, 1.69, TABLET_SHELF_POS.z], fov: 38 },
-  notebook: { pos: [0.41, 1.24, 1.04], target: [NOTEBOOK_DESK_POS.x, 0.76, NOTEBOOK_DESK_POS.z], fov: 40 },
+  // Straight above the cover, square to it, so the page can lift out of the frame without a change of angle.
+  notebook: { pos: [NOTEBOOK_DESK_POS.x, 1.3, NOTEBOOK_DESK_POS.z + 0.004], target: [NOTEBOOK_DESK_POS.x, 0.76, NOTEBOOK_DESK_POS.z], fov: 40 },
 };
 
 const SCREEN_ASPECT: Record<string, number> = {
@@ -74,59 +81,7 @@ const SCREEN_ASPECT: Record<string, number> = {
   screen_puzzled: 0.12 / 0.215,
 };
 type FanItem = { obj: THREE.Object3D; axis: "y" | "z" };
-type RgbItem = { mat: THREE.MeshBasicMaterial | THREE.MeshStandardMaterial; scale: number; isStd: boolean; phase: number; period: number };
 type TagItem = { obj: THREE.Object3D; baseZ: number; phase: number };
-
-// Shared 4-stop RGB palette (copper -> violet -> teal -> magenta) with smooth shortest-arc HSL interpolation.
-const RGB_STOPS = [
-  { h: 0, s: 0, l: 0 },
-  { h: 0, s: 0, l: 0 },
-  { h: 0, s: 0, l: 0 },
-  { h: 0, s: 0, l: 0 },
-];
-[PAL.copper, 0x7a5cff, 0x1f9e95, 0xd6407a].forEach((hex, i) => new THREE.Color(hex).getHSL(RGB_STOPS[i]));
-
-function sampleRgbPalette(norm: number, out: THREE.Color) {
-  const n = ((norm % 1) + 1) % 1;
-  const f = n * RGB_STOPS.length;
-  const i0 = Math.floor(f) % RGB_STOPS.length;
-  const i1 = (i0 + 1) % RGB_STOPS.length;
-  const lin = f - Math.floor(f);
-  const k = lin * lin * (3 - 2 * lin);
-  const a = RGB_STOPS[i0], b = RGB_STOPS[i1];
-  let dh = b.h - a.h;
-  if (dh > 0.5) dh -= 1;
-  if (dh < -0.5) dh += 1;
-  const h = (((a.h + dh * k) % 1) + 1) % 1;
-  out.setHSL(h, a.s + (b.s - a.s) * k, a.l + (b.l - a.l) * k);
-}
-
-// Travelling wave phase offset (0..1) per PC RGB zone in order: top fans -> side fans -> GPU -> cable -> RAM 1..4 -> edge 1..8.
-const PC_WAVE_ORDER = [
-  "rgb_fan_ring_4", "rgb_fan_ring_5", "rgb_fan_ring_6",
-  "rgb_fan_ring_3", "rgb_fan_ring_2", "rgb_fan_ring_1",
-  "rgb_gpu", "rgb_cable",
-  "rgb_ram_1", "rgb_ram_2", "rgb_ram_3", "rgb_ram_4",
-  "rgb_edge_1", "rgb_edge_2", "rgb_edge_3", "rgb_edge_4",
-  "rgb_edge_5", "rgb_edge_6", "rgb_edge_7", "rgb_edge_8",
-];
-function rgbZonePhase(name: string): { phase: number; period: number; scale: number } {
-  if (name === "led_cove") return { phase: 0.15, period: 12, scale: 0.35 };
-  if (name === "rgb_lamp") return { phase: 0.0, period: 12, scale: 0.55 };
-  if (name.startsWith("rgb_keys_c")) {
-    const col = Number(name.slice(10)) || 0;
-    // Gentle 4.5 s wave left to right with smooth eased falloff across ~5 columns.
-    return { phase: -(col / 16), period: 4.5, scale: 1.25 };
-  }
-  const idx = PC_WAVE_ORDER.indexOf(name);
-  if (idx >= 0) return { phase: -(idx / PC_WAVE_ORDER.length), period: 6.4, scale: 1.2 };
-  // Legacy v1 PC / greybox fallback offsets.
-  if (name === "rgb_fan" || name === "rgb_pump") return { phase: 0.0, period: 8, scale: 1.0 };
-  if (name === "rgb_gpu") return { phase: -0.25, period: 8, scale: 1.0 };
-  if (name === "rgb_ram") return { phase: -0.5, period: 8, scale: 1.0 };
-  if (name === "rgb_edge") return { phase: -0.75, period: 8, scale: 1.0 };
-  return { phase: 0, period: 12, scale: 1.0 };
-}
 
 /** Return the exact lowest world-space vertex Y across a subtree (avoids AABB inflation on steered/cambered wheels). */
 function minWorldVertexY(root: THREE.Object3D): number {
@@ -271,59 +226,6 @@ function radialTex(): THREE.CanvasTexture {
   return t;
 }
 
-/** Build procedural design books and framed Handled print to populate the second shelf (backlog 10). */
-function buildShelfProps(shelfY: number, handledTexUrl: string): THREE.Group {
-  const g = new THREE.Group();
-  g.name = "shelf_props";
-  // Small stack of 4 design books (Ash Form muted covers, copper accent spine).
-  const bookSpecs: [number, number, number, number, number][] = [
-    [0.21, 0.022, 0.15, 0x2d2c33, 0.04],
-    [0.195, 0.020, 0.145, 0x43464f, -0.05],
-    [0.185, 0.018, 0.14, 0xbecfd4, 0.03],
-    [0.175, 0.016, 0.132, 0xdf855d, -0.06],
-  ];
-  let by = shelfY;
-  bookSpecs.forEach(([w, h, d, col, ry], i) => {
-    const cover = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, metalness: 0.05 })
-    );
-    cover.name = "shelf_book_" + i;
-    cover.position.set(1.18, by + h / 2, 0.13);
-    cover.rotation.y = ry;
-    g.add(cover);
-    by += h;
-  });
-  // Framed Handled print resting flush on the shelf next to the books.
-  const frameG = new THREE.Group();
-  frameG.name = "shelf_handled_print";
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1b1a1f, roughness: 0.6, metalness: 0.2 });
-  const backing = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.195, 0.012), frameMat);
-  backing.position.set(0, 0.0975, 0);
-  const matte = new THREE.Mesh(new THREE.PlaneGeometry(0.129, 0.179), new THREE.MeshBasicMaterial({ color: 0xe6e5e0, toneMapped: false }));
-  matte.position.set(0, 0.0975, 0.0064);
-  const artMat = new THREE.MeshBasicMaterial({ color: 0x242329, toneMapped: false });
-  artMat.name = "handled_print_art";
-  const art = new THREE.Mesh(new THREE.PlaneGeometry(0.098, 0.148), artMat);
-  art.position.set(0, 0.0975, 0.0069);
-  const loader = new THREE.TextureLoader();
-  loader.load(handledTexUrl, t => {
-    t.colorSpace = THREE.SRGBColorSpace;
-    artMat.map = t;
-    artMat.color.set(0xffffff);
-    artMat.needsUpdate = true;
-  });
-  frameG.add(backing, matte, art);
-  frameG.position.set(1.44, shelfY, 0.12);
-  frameG.rotation.set(-0.14, -0.22, 0);
-  // Seat bottom edge on shelfY after tilt.
-  frameG.updateMatrixWorld(true);
-  const fb = new THREE.Box3().setFromObject(frameG);
-  frameG.position.y += shelfY - fb.min.y;
-  g.add(frameG);
-  return g;
-}
-
 /** Cover-crop an image onto a screen material of known aspect. */
 function setScreenImage(mat: THREE.MeshBasicMaterial, t: THREE.Texture) {
   const img = t.image as { width: number; height: number };
@@ -356,8 +258,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     // Baked room materials opt out of tone mapping (toneMapped=false); props and LEDs use ACES.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
+    // Reading compile logs blocks the main thread on every program; development keeps them.
+    renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     renderer.setClearColor(PAL.charcoal);
   }
+  // Without WebGL the shell shows its still picture instead of an empty canvas.
+  if (!renderer) { host.dataset.failed = ""; emit("room:failed"); }
   progress(0.15);
 
   const scene = new THREE.Scene();
@@ -372,9 +278,10 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const win = createWindowLayer(o.lowPower);
   await yieldFrame();
   let shell: THREE.Object3D | null = has("room") ? null : buildShell();
-  const pieces: Record<string, THREE.Object3D | undefined> = { e92: buildE92(), pc: buildPc(), notebook: buildNotebook(), totaltex: has("totaltex") ? undefined : buildTotaltex() };
+  // Nothing stands in for a missing model: the loader stays up until the real room is ready.
+  const pieces: Record<string, THREE.Object3D | undefined> = {};
+  const rgbLight = createRgb();
   let shelfTop = 1.965, shelfLowerTop = 1.565, deskTop = 0.743;
-  let shelfProps: THREE.Group | null = null;
   scene.add(lights, win.group);
   [shell, ...Object.values(pieces)].forEach(x => x && scene.add(x));
   progress(0.3);
@@ -389,62 +296,59 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const haloTex = radialTex();
   const BAR_SPOT_I = 3.2, POOL_OP = 0.32;
   const lbMats: THREE.MeshStandardMaterial[] = [];
+  // The monitor glass: the desktop, the hint line on top of it, and the wake fade.
+  const monitorShader = new THREE.ShaderMaterial({
+    toneMapped: false,
+    uniforms: { uBase: { value: null }, uHint: { value: null }, uRect: { value: new THREE.Vector4(0, 0, 1, 1) }, uFade: { value: 0 }, uWake: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform sampler2D uBase, uHint; uniform vec4 uRect; uniform float uFade, uWake; varying vec2 vUv;\nvoid main() { vec3 c = texture2D(uBase, vUv).rgb; vec2 h = (vUv - uRect.xy) / uRect.zw; vec3 t = texture2D(uHint, clamp(h, 0.0, 1.0)).rgb; float on = step(0.0, h.x) * step(h.x, 1.0) * step(0.0, h.y) * step(h.y, 1.0); c = mix(c, t, on * uFade); gl_FragColor = vec4(c * uWake, 1.0);\n#include <colorspace_fragment>\n}",
+  });
+  monitorShader.name = "screen_monitor";
   scene.add(barSpot, barSpot.target, pool);
   /** Apply the eased wake factor (0..1) to screen, light bar, spot and pool. */
   const setWake = (e: number) => {
     barSpot.intensity = BAR_SPOT_I * e; poolMat.opacity = POOL_OP * e;
     lbMats.forEach(m => { m.emissiveIntensity = 2.2 * e; });
-    const mon = screenMats.get("screen_monitor");
-    if (mon) mon.color.setScalar(e);
+    monitorShader.uniforms.uWake.value = e;
   };
 
-  // Scene bookkeeping rebuilt after any swap.
+  // Scene bookkeeping, built once after every model is in place.
   const solid: THREE.Mesh[] = [];
-  const occluders: THREE.Mesh[] = [];
   const fans: FanItem[] = [];
-  const rgb: RgbItem[] = [];
-  const rgbSeen = new Set<THREE.Material>();
   const tags: TagItem[] = [];
+  const picks: { id: RoomHotspotId; box: THREE.Box3 }[] = [];
   const screenMats = new Map<string, THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>();
   const FAN_RE = /^fan_\d+$/;
+  const isFan = (n: THREE.Object3D) => FAN_RE.test(n.name) || n.name === "rear_fan_rotor";
   const collect = () => {
-    solid.length = 0; occluders.length = 0; fans.length = 0; rgb.length = 0; rgbSeen.clear(); tags.length = 0; screenMats.clear();
     const pcIsV2 = Boolean(pieces.pc?.getObjectByName("rgb_fan_ring_1"));
-    scene.traverse(n => {
-      if (!n.visible) return;
-      if (FAN_RE.test(n.name) || n.name === "rear_fan_rotor") {
-        // PC v2 exports rotors with spin axis on glTF local +Z; PC v1 uses local Y; greybox uses local Z.
-        const glbV1Fan = !pcIsV2 && (n.name === "rear_fan_rotor" || Math.abs(n.quaternion.x) + Math.abs(n.quaternion.z) > 0.5);
-        fans.push({ obj: n, axis: glbV1Fan ? "y" : "z" });
+    scene.updateMatrixWorld(true);
+    scene.traverseVisible(n => {
+      if (isFan(n)) {
+        // PC v2 exports rotors with the spin axis on local +Z; v1 uses local Y.
+        const v1 = !pcIsV2 && (n.name === "rear_fan_rotor" || Math.abs(n.quaternion.x) + Math.abs(n.quaternion.z) > 0.5);
+        fans.push({ obj: n, axis: v1 ? "y" : "z" });
       }
-      if (/^hang_tag_[1-3]$/.test(n.name)) {
-        if (typeof n.userData.baseZ !== "number") n.userData.baseZ = n.rotation.z;
-        const idx = Number(n.name.slice(-1)) - 1;
-        tags.push({ obj: n, baseZ: n.userData.baseZ as number, phase: idx * 1.15 });
-      }
+      if (/^hang_tag_[1-3]$/.test(n.name)) tags.push({ obj: n, baseZ: n.rotation.z, phase: (Number(n.name.slice(-1)) - 1) * 1.15 });
       const mesh = n as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      const mat = mesh.material as THREE.Material;
-      if (mat.name === "Room baked sheer") return; // curtain: never blocks picks or hotspots
-      solid.push(mesh);
-      if (mesh.name !== "thread" && !(mesh.parent?.name === "window_layers")) occluders.push(mesh);
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
       const m = mesh.material as THREE.Material;
-      if ((m.name.startsWith("rgb_") || m.name === "led_cove") && !rgbSeen.has(m)) {
-        rgbSeen.add(m);
-        const isStd = (m as THREE.MeshStandardMaterial).isMeshStandardMaterial === true;
-        const cfg = rgbZonePhase(m.name);
-        rgb.push({ mat: m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial, scale: cfg.scale, isStd, phase: cfg.phase, period: cfg.period });
-      }
-      if (m.name.startsWith("screen_")) { m.toneMapped = false; screenMats.set(m.name, m as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial); }
+      const part = rgbPart(m.name);
+      if (part) { mesh.material = rgbLight.parts[part]; if (!mesh.geometry.hasAttribute("normal")) mesh.geometry.computeVertexNormals(); }
+      if (m.name.startsWith("screen_")) { m.toneMapped = false; screenMats.set(m.name, m as THREE.MeshBasicMaterial); }
+      // Hover and click test small boxes instead of half a million triangles on every pointer move.
+      const id = hsOf(mesh);
+      if (id && id !== "window") picks.push({ id, box: new THREE.Box3().setFromObject(mesh) });
     });
   };
 
   // Monitor screen: OLED Claude Code style chat box + blinking caret + cycling prompt + macOS dock wave.
   const mc = document.createElement("canvas");
   mc.width = o.lowPower ? 1280 : 2560; mc.height = o.lowPower ? 540 : 1080;
+  const bodyFont = getComputedStyle(document.body).fontFamily || "sans-serif";
   const monSx = mc.width / 1024, monSy = mc.height / 430;
   const mx = mc.getContext("2d")!;
-  const MON_PROMPTS = [
+  const HINTS = [
     "Show me how Puzzled lists a car",
     "Walk through the TotalTex Ops platform",
     "Tell me about the Bernina Grey E92",
@@ -498,41 +402,20 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     c.restore();
   };
   const DOCK_APPS = ["claude", "codex", "gemini", "muse", "blender", "figma", "code"];
-  const drawMonitor = (timeSec = 0) => {
+  /** The desktop is painted once. Only the hint line changes, and that lives in its own small texture. */
+  const HINT = { x: 236, y: 172, w: 510, h: 74 };
+  const drawMonitor = () => {
     mx.setTransform(monSx, 0, 0, monSy, 0, 0);
     mx.fillStyle = "#000000"; mx.fillRect(0, 0, 1024, 430); // OLED: true black, unlit pixels
-
-    // Subtle top window indicator line.
     mx.fillStyle = "rgba(190,207,212,0.28)";
     mx.beginPath(); mx.arc(38, 28, 5, 0, Math.PI * 2); mx.arc(58, 28, 5, 0, Math.PI * 2); mx.arc(78, 28, 5, 0, Math.PI * 2); mx.fill();
-
-    // Centred headline: "Dive into my work" with blinking copper caret.
-    const headline = "Dive into my work";
-    mx.font = "600 44px sans-serif"; mx.textAlign = "center"; mx.textBaseline = "middle";
+    mx.font = "600 44px " + bodyFont; mx.textAlign = "center"; mx.textBaseline = "middle";
     mx.fillStyle = "#F3F4F2";
-    mx.fillText(headline, 504, 118);
-    const hw = mx.measureText(headline).width;
-    if (Math.floor(timeSec * 1.8) % 2 === 0) {
-      mx.fillStyle = "#DF855D";
-      mx.fillRect(504 + hw / 2 + 10, 96, 4, 44);
-    }
-
-    // Claude Code style centred chat input box.
+    mx.fillText("Dive into my work", 512, 118);
     const bx = 222, by = 166, bw = 580, bh = 86;
     rrect(mx, bx, by, bw, bh, 18);
     mx.fillStyle = "#0E0E12"; mx.fill();
     mx.strokeStyle = "rgba(190,207,212,0.18)"; mx.lineWidth = 1.5; mx.stroke();
-
-    // Cycling typed placeholder prompt inside the box.
-    const cycle = timeSec / 4.8;
-    const pIdx = Math.floor(cycle) % MON_PROMPTS.length;
-    const phase = cycle - Math.floor(cycle);
-    const full = MON_PROMPTS[pIdx];
-    const shownLen = phase < 0.72 ? Math.max(1, Math.floor((phase / 0.55) * full.length)) : Math.max(0, Math.floor(((1 - phase) / 0.28) * full.length));
-    const typed = full.slice(0, Math.min(full.length, shownLen));
-    mx.font = "400 22px monospace"; mx.textAlign = "left"; mx.textBaseline = "middle";
-    mx.fillStyle = "rgba(190,207,212,0.86)";
-    mx.fillText(typed, bx + 26, by + bh / 2);
 
     // Copper send button on the right side of the chat box.
     rrect(mx, bx + bw - 56, by + 21, 42, 42, 12);
@@ -548,13 +431,23 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     mx.strokeStyle = "rgba(190,207,212,0.16)"; mx.lineWidth = 1.25; mx.stroke();
     const gap = 70, startX = 512 - ((DOCK_APPS.length - 1) * gap) / 2;
     DOCK_APPS.forEach((kind, i) => {
-      const wave = 0.5 + 0.5 * Math.sin(timeSec * 1.25 - i * 0.72);
-      const sz = 46 + wave * 13;
-      const lift = wave * 8;
-      drawDockGlyph(mx, kind, startX + i * gap, dy + dockH / 2 - lift, sz);
+      drawDockGlyph(mx, kind, startX + i * gap, dy + dockH / 2, 50);
     });
   };
-  drawMonitor(0);
+  const hc = document.createElement("canvas");
+  hc.width = Math.round(HINT.w * monSx); hc.height = Math.round(HINT.h * monSy);
+  const hx = hc.getContext("2d")!;
+  let hint = 0;
+  /** Paint one whole sentence; the shader fades it in and out. */
+  const drawHint = () => {
+    hx.setTransform(monSx, 0, 0, monSy, 0, 0);
+    hx.fillStyle = "#0E0E12"; hx.fillRect(0, 0, HINT.w, HINT.h);
+    hx.font = "400 23px " + bodyFont; hx.textAlign = "left"; hx.textBaseline = "middle";
+    hx.fillStyle = "rgba(205,219,223,0.95)"; hx.fillText(HINTS[hint], 12, HINT.h / 2);
+  };
+  drawMonitor(); drawHint();
+  const hintTex = new THREE.CanvasTexture(hc);
+  hintTex.colorSpace = THREE.SRGBColorSpace; hintTex.anisotropy = 8;
   const monitorTex = new THREE.CanvasTexture(mc);
   monitorTex.colorSpace = THREE.SRGBColorSpace;
   monitorTex.generateMipmaps = true;
@@ -563,7 +456,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   monitorTex.anisotropy = 8;
   // Redraw monitor once web fonts finish loading so text renders sharply.
   if (typeof document !== "undefined" && document.fonts?.ready) {
-    void document.fonts.ready.then(() => { if (!disposed) { drawMonitor(t); monitorTex.needsUpdate = true; invalidate(); } });
+    void document.fonts.ready.then(() => { if (!disposed) { drawMonitor(); drawHint(); monitorTex.needsUpdate = hintTex.needsUpdate = true; invalidate(); } });
   }
 
   // PC AIO LCD screen: compact CPU/GPU temperature readout canvas.
@@ -604,8 +497,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       tx.minFilter = THREE.LinearMipmapLinearFilter;
       tx.magFilter = THREE.LinearFilter;
     };
-    const mon = screenMats.get("screen_monitor");
-    if (mon) { mon.map = monitorTex; mon.color.setScalar(wake); (mon as THREE.MeshStandardMaterial).emissive?.set(0x000000); mon.toneMapped = false; mon.needsUpdate = true; }
+    monitorShader.uniforms.uBase.value = monitorTex; monitorShader.uniforms.uHint.value = hintTex;
+    monitorShader.uniforms.uRect.value.set(HINT.x / 1024, 1 - (HINT.y + HINT.h) / 430, HINT.w / 1024, HINT.h / 430);
+    scene.traverse(n => { const m = n as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material)?.name === "screen_monitor") m.material = monitorShader; });
     const pcM = screenMats.get("screen_pc");
     if (pcM) {
       pcM.map = pcScreenTex;
@@ -724,42 +618,26 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     const c = camOverride[id] ?? h.camera;
     const a = W / H;
     if (id === "monitor") {
-      // Screen (79.4 cm) matches viewport width, bezel stays.
-      const d = Math.max(0.5, (0.794 * 1.04) / (2 * Math.tan((c.fov * Math.PI) / 360) * a));
+      // Fly until the glass (79.4 by 34 cm) covers the whole viewport, so the desktop takes over edge to edge.
+      const half = Math.tan((c.fov * Math.PI) / 360);
+      const d = Math.max(0.16, Math.min(0.34 * 0.97 / (2 * half), (0.794 * 0.97) / (2 * half * a)));
       return { fov: c.fov, target: c.target, pos: [c.target[0], c.target[1], c.target[2] + d] };
     }
     return pulled(c, a >= 1.3 ? 1 : 1 + (1.3 - a) * 1.6);
   };
 
   // Hotspots (apply v2 anchor overrides for moved objects without modifying lib/room/manifest.ts).
-  const HS = ROOM_HOTSPOTS.map(h => ({ h, anchor: new THREE.Vector3(...(V2_HOTSPOT_ANCHORS[h.id] ?? h.anchor)), el: o.hotspots.get(h.id), shown: false, occ: false, lx: NaN, ly: NaN }));
-  const proj = new THREE.Vector3();
+  const HS = ROOM_HOTSPOTS.map(h => ({ h, anchor: new THREE.Vector3(...(V2_HOTSPOT_ANCHORS[h.id] ?? h.anchor)) }));
   const ray = new THREE.Raycaster();
-  const dir = new THREE.Vector3();
   const mouse = new THREE.Vector2();
-  const rr = 0;
-  /** Occlusion test for one hotspot: any solid between camera and anchor hides it. */
-  const testOcc = (s: (typeof HS)[number]) => {
-    dir.copy(s.anchor).sub(camera.position);
-    const d = dir.length();
-    ray.set(camera.position, dir.normalize());
-    ray.far = d - 0.06;
-    s.occ = ray.intersectObjects(occluders, false).length > 0;
-  };
-  const place = (s: (typeof HS)[number]) => {
-    if (!s.el) return;
-    proj.copy(s.anchor).project(camera);
-    const x = (proj.x * 0.5 + 0.5) * W, y = (-proj.y * 0.5 + 0.5) * H;
-    const inFrame = proj.z < 1 && x > 8 && x < W - 8 && y > 8 && y < H - 8;
-    const show = inFrame && !s.occ;
-    if (show !== s.shown) { s.shown = show; s.el.classList.toggle("is-shown", show); }
-    if (show && !(Math.abs(x - s.lx) <= 0.1 && Math.abs(y - s.ly) <= 0.1)) { s.lx = x; s.ly = y; s.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)"; }
-  };
 
   // Parallax and scroll state.
   const pt = { x: 0, y: 0 }, par = { x: 0, y: 0 };
   let scroll = 0;
   let visible = o.isVisible();
+  const facts = host.querySelector<HTMLElement>(".room-facts");
+  // The room settles toward the visitor as the opening dissolves: 0 is home, 1 is pulled back.
+  const intro = { dolly: o.staticMode || document.documentElement.dataset.intro !== "running" ? 0 : 1 };
   const apply = () => {
     const amt = focusId ? 0.25 : 1;
     // Cut pointer parallax to ~1/3 (max 2.5 cm x, 1 cm y, 0.7 deg yaw).
@@ -768,20 +646,19 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     const tx = rig.tx + (NB_TARGET[0] - rig.tx) * scroll * 0.9, ty = rig.ty + (NB_TARGET[1] - rig.ty) * scroll * 0.9, tz = rig.tz + (NB_TARGET[2] - rig.tz) * scroll * 0.9;
     const yaw = par.x * 0.0122 * amt; // 0.7 degrees
     const dx = tx - px, dz = tz - rig.pz, c = Math.cos(yaw), s = Math.sin(yaw);
-    camera.position.set(px, py, rig.pz);
+    const back = intro.dolly * 0.55;
+    camera.position.set(px, py + back * 0.1, rig.pz + back);
     camera.lookAt(px + dx * c + dz * s, ty, rig.pz - dx * s + dz * c);
     if (camera.fov !== rig.fov) { camera.fov = rig.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     // Subtle camera-coupled parallax on the frosted hero facts panel (zero React state).
-    host.style.setProperty("--facts-px", (par.x * 3 * amt).toFixed(2) + "px");
-    host.style.setProperty("--facts-py", (-par.y * 1.5 * amt).toFixed(2) + "px");
+    if (facts) facts.style.transform = "translate3d(" + (par.x * 3 * amt).toFixed(2) + "px," + (-par.y * 1.5 * amt).toFixed(2) + "px,0)";
   };
 
   // Idle life: fans, RGB travelling waves (copper/violet/teal/magenta), hang tag sway, screens, backdrop.
-  const tmpC = new THREE.Color();
   const TAG_AMP = (2 * Math.PI) / 180;
   const TAG_OMEGA = (Math.PI * 2) / 3.5;
-  let monTimer = 0.25;
+  let hintClock = 0;
   let pcTimer = 6;
   let t = 0;
   let isGliding = false;
@@ -792,32 +669,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     const amt = focusId ? 0.25 : 1;
     win.update(dt, t, par.x * 0.025 * amt, par.y * 0.01 * amt);
     if (o.lowPower) return;
+    const spin = rgbLight.update(dt) * dt * 0.35 * Math.PI * 2;
     for (let i = 0; i < fans.length; i++) {
       const f = fans[i];
-      if (f.axis === "y") f.obj.rotation.y -= dt * 0.35 * Math.PI * 2;
-      else f.obj.rotation.z -= dt * 0.35 * Math.PI * 2;
-    }
-    for (let i = 0; i < rgb.length; i++) {
-      const r = rgb[i];
-      const isKb = r.mat.name.startsWith("rgb_keys_c");
-      const phasePos = t / r.period + r.phase;
-      sampleRgbPalette(phasePos, tmpC);
-      // Gentle eased crest falloff across ~5 columns for the keyboard wave.
-      let kbMul = 1;
-      if (isKb) {
-        const u = ((phasePos % 1) + 1) % 1;
-        const d = Math.min(u, 1 - u); // 0..0.5 circular distance from crest
-        const w = Math.max(0, 1 - d / (5 / 16));
-        kbMul = 0.28 + 0.72 * (w * w * (3 - 2 * w));
-      }
-      if (r.isStd) {
-        const sm = r.mat as THREE.MeshStandardMaterial;
-        sm.emissive.copy(tmpC);
-        sm.emissiveIntensity = r.scale * kbMul;
-        sm.color.copy(tmpC).multiplyScalar(r.scale * kbMul * 0.45);
-      } else {
-        r.mat.color.copy(tmpC).multiplyScalar(kbMul);
-      }
+      if (f.axis === "y") f.obj.rotation.y -= spin;
+      else f.obj.rotation.z -= spin;
     }
     if (ipadShader && ipadTexs.length === 3) {
       const idx = Math.floor(t / IPAD_HOLD_S) % ipadTexs.length;
@@ -833,13 +689,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const tg = tags[i];
       tg.obj.rotation.z = tg.baseZ + Math.sin(t * TAG_OMEGA + tg.phase) * TAG_AMP;
     }
-    // Defer heavy 2560x1080 canvas + mipmap texture uploads during active camera glides or scroll.
+    // One sentence at a time: 1.1 s in, a hold, 1.1 s out, then the next. Texture work happens while it is invisible.
     const busy = isGliding || performance.now() < scrollBusyUntil;
-    monTimer -= dt;
-    if (!busy && monTimer <= 0) {
-      monTimer = 0.45;
-      drawMonitor(t); monitorTex.needsUpdate = true;
-    }
+    hintClock += dt;
+    if (hintClock >= 6.4 && !busy) { hintClock = 0; hint = (hint + 1) % HINTS.length; drawHint(); hintTex.needsUpdate = true; }
+    const fade = Math.max(0, Math.min(1, hintClock / 1.1, (6.2 - hintClock) / 1.1));
+    monitorShader.uniforms.uFade.value = fade * fade * (3 - 2 * fade);
     pcTimer -= dt;
     if (!busy && pcTimer <= 0) {
       pcTimer = 6 + Math.random() * 3;
@@ -865,7 +720,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Render loop (live) or single frames (static).
   let raf = 0, last = 0, started = false, disposed = false, pending = 0, dirty = true, prepared = false;
-  const hotspotFrames = HS.length;
+  let refresh = 1000 / 60, seenAt = 0, activeUntil = 0;
+  /** Something the visitor did: draw at full rate for a while. */
+  const stir = (ms = 1600) => { activeUntil = Math.max(activeUntil, performance.now() + ms); };
   const draw = () => {
     if (dirty) apply();
     dirty = false;
@@ -877,7 +734,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const run = (now: number) => {
     raf = 0;
     if (disposed || !live || !visible || !o.isVisible() || document.hidden) return;
-    if (last && now - last < 1000 / 60 - .6) { raf = requestAnimationFrame(run); return; }
+    // Full display rate (every other frame on very fast panels) while anything responds to the visitor, 30 fps when
+    // the room is only breathing. This is what keeps the GPU quiet with the page left open.
+    if (seenAt) refresh += (Math.min(40, now - seenAt) - refresh) * 0.05;
+    seenAt = now;
+    const awake = isGliding || intro.dolly > 0 || now < activeUntil;
+    const budget = awake ? (refresh < 6.5 ? refresh * 2 : refresh) : 1000 / 30;
+    if (last && now - last < budget - refresh * 0.5) { raf = requestAnimationFrame(run); return; }
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     const k = 1 - Math.exp(-dt / 0.24); // ~600 ms settle damping
@@ -885,11 +748,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     if (moving) { par.x += (pt.x - par.x) * k; par.y += (pt.y - par.y) * k; dirty = true; }
     idle(dt);
     draw();
-    if (!o.lowPower || moving || hotspotFrames) raf = requestAnimationFrame(run);
+    raf = requestAnimationFrame(run);
   };
   if (process.env.NODE_ENV !== "production") (window as unknown as { __room?: object }).__room = { scene, camera, THREE };
   const live = !!renderer && !o.staticMode;
-  const sync = () => { if (prepared && live && visible && !document.hidden && !raf && !disposed) { last = 0; raf = requestAnimationFrame(run); } };
+  const sync = () => { if (prepared && live && visible && !document.hidden && !raf && !disposed) { last = 0; seenAt = 0; raf = requestAnimationFrame(run); } };
   /** Static mode (and no-WebGL): draw one frame when something changed. */
   function invalidate() {
     dirty = true;
@@ -900,7 +763,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Camera moves along an eased slight arc (~1.4 s, power3.inOut) in and back out.
   const arcTween = { p: 0 };
-  const flyRig = (c: Cam, dur: number, done?: () => void) => {
+  const flyRig = (c: Cam, dur: number, done?: () => void, ease = "power3.inOut") => {
     gsap.killTweensOf(rig);
     gsap.killTweensOf(arcTween);
     if (dur <= 0) { isGliding = false; Object.assign(rig, toRig(c)); apply(); invalidate(); done?.(); return; }
@@ -914,7 +777,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     gsap.to(arcTween, {
       p: 1,
       duration: dur,
-      ease: "power3.inOut",
+      ease,
       onUpdate: () => {
         const p = arcTween.p;
         const arc = Math.sin(Math.PI * p);
@@ -935,13 +798,16 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     const h = id ? ROOM_HOTSPOTS.find(x => x.id === id)! : null;
     const prev = focusId;
     focusId = id;
-    const dur = still ? 0 : id === null ? 1.4 : prev ? 1.15 : 1.4;
+    // Dives accelerate into the object and hand their speed to the overlay that takes over; everything else eases both ends.
+    const dive = id === "notebook" || id === "monitor";
+    const dur = still ? 0 : dive ? 1.75 : id === null ? 2 : prev ? 1.6 : 1.9;
+    const ease = dive ? "power2.in" : "power3.inOut";
     const need = h && phoneMode() ? (h.phoneFrame ?? "phone") : null;
     if (need && !prev && need !== frame) {
       // Phone: pan to the right framing first (450 ms), then fly to the object.
       frame = need;
-      flyRig(homeCam(), still ? 0 : 0.45, () => flyRig(camFor(id), dur, onDone));
-    } else flyRig(camFor(id), dur, onDone);
+      flyRig(homeCam(), still ? 0 : 0.45, () => flyRig(camFor(id), dur, onDone, ease));
+    } else flyRig(camFor(id), dur, onDone, ease);
   };
   const panTo = (f: "phone" | "phoneRight") => {
     if (focusId || f === frame) return;
@@ -951,14 +817,23 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Picking and pointer.
   const hsOf = (n: THREE.Object3D | null): RoomHotspotId | null => { for (let p = n; p; p = p.parent) if (p.userData.hs) return p.userData.hs as RoomHotspotId; return null; };
-  const pick = (e: PointerEvent) => {
+  const pick = (e: { clientX: number; clientY: number }, exact = false) => {
     const r = o.canvas.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(mouse, camera);
+    let best: RoomHotspotId | null = null, near = Infinity;
+    for (const p of picks) {
+      const hit = ray.ray.intersectBox(p.box, tmpHit);
+      const d = hit ? hit.distanceTo(ray.ray.origin) : Infinity;
+      if (d < near) { near = d; best = p.id; }
+    }
+    if (best || !exact) return best;
+    // Only a click on empty space pays for a true raycast, to tell the window from the wall beside it.
     ray.far = 60;
     const hit = ray.intersectObjects(solid, false)[0];
     return hit ? hsOf(hit.object) : null;
   };
+  const tmpHit = new THREE.Vector3();
   let hovered: RoomHotspotId | null = null;
   const hoverSaved = new Map<THREE.MeshStandardMaterial | THREE.MeshBasicMaterial, { col?: THREE.Color; em?: THREE.Color; emI?: number }>();
   const restoreHover = () => {
@@ -982,7 +857,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         if (!mesh.isMesh) return;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         mats.forEach(m => {
-          if (!m || m.name.startsWith("Room baked") || m.name.startsWith("rgb_") || m.name.startsWith("led_")) return;
+          if (!m || m.name.startsWith("Room baked") || (m as THREE.ShaderMaterial).isShaderMaterial || m.name.startsWith("led_")) return;
           const sm = m as THREE.MeshStandardMaterial;
           if (!sm.color || hoverSaved.has(sm)) return;
           hoverSaved.set(sm, {
@@ -1000,7 +875,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     invalidate();
   };
   let down: { x: number; y: number } | null = null;
-  const onMove = (e: PointerEvent) => { if (e.pointerType === "mouse") setHover(pick(e)); };
+  // At most one hover test per frame, however fast the mouse reports.
+  let hoverFrame = 0, hoverAt = { clientX: 0, clientY: 0 };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || focusId) return;
+    hoverAt = { clientX: e.clientX, clientY: e.clientY };
+    hoverFrame ||= requestAnimationFrame(() => { hoverFrame = 0; if (!disposed) setHover(pick(hoverAt)); });
+  };
   const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
   const onUp = (e: PointerEvent) => {
     if (!down) return;
@@ -1008,12 +889,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     down = null;
     if (phoneMode() && !focusId && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { panTo(dx < 0 ? "phoneRight" : "phone"); return; }
     if (Math.abs(dx) + Math.abs(dy) > 10) return;
-    const id = pick(e);
+    const id = pick(e, true);
     if (id) o.onPick(id);
     else if (focusId) o.onHome?.();
   };
   const onWinMove = (e: PointerEvent) => {
     if (!o.isVisible() || document.hidden) return;
+    stir();
     pt.x = (e.clientX / innerWidth) * 2 - 1; pt.y = -((e.clientY / innerHeight) * 2 - 1); sync();
   };
   const onVis = () => { if (live) sync(); else invalidate(); };
@@ -1023,10 +905,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   o.canvas.addEventListener("pointerleave", () => setHover(null));
   if (!o.staticMode) window.addEventListener("pointermove", onWinMove, { passive: true });
   document.addEventListener("visibilitychange", onVis);
+  const onOpen = () => { gsap.to(intro, { dolly: 0, duration: 3.2, ease: "power3.out", onUpdate: invalidate }); };
+  window.addEventListener("intro:exit", onOpen, { once: true });
   const ro = new ResizeObserver(resize);
 
   // Place shelf and desk props per backlog 1, 2, 10 (desk cone & thread removed).
   const box = new THREE.Box3();
+  let nbBox: THREE.Box3 | null = null;
   const layout = () => {
     if (shell?.name === "room") {
       const up = shell.getObjectByName("UpperShelf"), lo = shell.getObjectByName("LowerShelf"), dk = shell.getObjectByName("StandingDesk");
@@ -1115,12 +1000,6 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         TABLET_SHELF_POS.z - (box.min.z + box.max.z) / 2
       );
       pieces.ipad.userData.hs = "fittrack";
-    }
-
-    // Procedural fallback only when shelfprops.glb is absent.
-    if (!pieces.shelfprops && !shelfProps) {
-      shelfProps = buildShelfProps(shelfLowerTop, "/work-media/handled-shot-1.webp");
-      scene.add(shelfProps);
     }
 
     // E92 moved to desk left, front wheels steered 18 deg, seated strictly on wheel min.y so tyres touch deskTop.
@@ -1252,6 +1131,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         nbNode.position.set(0, 0, 0); nbNode.updateMatrixWorld(true);
         box.setFromObject(nbNode);
         nbNode.position.set(NOTEBOOK_DESK_POS.x - (box.min.x + box.max.x) / 2, matTop - box.min.y, NOTEBOOK_DESK_POS.z - (box.min.z + box.max.z) / 2);
+        nbNode.updateMatrixWorld(true);
+        nbBox = new THREE.Box3().setFromObject(nbNode);
       }
       const oldPlant = shell?.getObjectByName("WindowPlant");
       const plantNode = dkKit.getObjectByName("plant");
@@ -1383,6 +1264,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
       const m = (n as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
       if (m?.isMaterial) {
+        // Transmission makes three render every opaque object a second time into its own buffer, each frame, and compile
+        // every shader twice. Clear-coated alpha glass looks the same at this size and costs one draw.
+        const glass = m as unknown as THREE.MeshPhysicalMaterial;
+        if (glass.transmission > 0) {
+          glass.opacity = Math.min(glass.opacity, 1 - glass.transmission * 0.72);
+          glass.transmission = 0; glass.thickness = 0; glass.transparent = true; glass.depthWrite = false;
+        }
         if (m.name.startsWith("Room baked")) {
           m.toneMapped = false;
           // Three clamps this during upload after the renderer has warmed up.
@@ -1432,25 +1320,6 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     } else if (name === "deskkit") {
       // Remove the greybox placeholder notebook now that deskkit v2 supplies the real TotalTex 2027 notebook.
       if (pieces.notebook) { scene.remove(pieces.notebook); disposeTree(pieces.notebook); pieces.notebook = undefined; }
-      // Clone rgb_keys per column key_c00..key_c15 so the keyboard wave animates left to right (1.6 s period).
-      root.traverse(n => {
-        if (/^key_c\d{2}$/.test(n.name)) {
-          n.traverse(ch => {
-            const mesh = ch as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-            const next = mats.map(mt => {
-              if (mt.name === "rgb_keys") {
-                const clone = mt.clone();
-                clone.name = "rgb_keys_" + n.name.slice(4);
-                return clone;
-              }
-              return mt;
-            });
-            mesh.material = Array.isArray(mesh.material) ? next : next[0];
-          });
-        }
-      });
       const old = pieces.deskkit; if (old) { scene.remove(old); disposeTree(old); }
       pieces.deskkit = root;
     } else {
@@ -1497,12 +1366,17 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   collect();
   await Promise.all([backdrop, applyScreens()]);
   await yieldFrame();
+  // Everything that never moves becomes a few dozen draws instead of more than a thousand.
+  const batched = await batchStatic(scene, n => isFan(n) || n === win.group || /^hang_tag_/.test(n.name) || n.name === "angel_halos", hsOf, yieldFrame);
+  solid.length = 0;
+  scene.traverseVisible(n => { const m = n as THREE.Mesh; if (m.isMesh && m.geometry.attributes.position.count && (!hsOf(m) || hsOf(m) === "window")) solid.push(m); });
+  host.dataset.meshes = batched.before + ">" + batched.after;
   resize();
   if (renderer) {
     const meshes: THREE.Object3D[] = [];
     scene.traverseVisible(object => {
-      const { material } = object as THREE.Mesh;
-      if (!material) return;
+      const { material, geometry } = object as THREE.Mesh;
+      if (!material || !geometry?.attributes.position?.count) return;
       meshes.push(object);
     });
     // Prepare small shader groups against the final lights, then upload textures separately.
@@ -1591,12 +1465,21 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     frame: () => frame,
     flyTo, panTo,
     setScroll: s => {
-      if (Math.abs(s - scroll) > 0.0005) scrollBusyUntil = performance.now() + 200;
+      if (Math.abs(s - scroll) > 0.0005) { scrollBusyUntil = performance.now() + 200; stir(400); }
       scroll = s;
       // Pause WebGL draws immediately once the hero has scrolled completely out of view.
       if (s < 0.995) invalidate();
     },
-    setVisible: v => { visible = v; if (v && !live) invalidate(); sync(); },
+    setVisible: v => { visible = v; if (v) { stir(400); if (!live) invalidate(); } sync(); },
+    setRgb: state => { rgbLight.set(state); stir(); if (!live) invalidate(); },
+    notebookRect: () => {
+      const nb = pieces.deskkit?.getObjectByName("notebook");
+      if (!nb || !nbBox) return null;
+      const r = o.canvas.getBoundingClientRect(), a = nbBox.min, b = nbBox.max;
+      const p = [[a.x, a.z], [b.x, b.z]].map(([x, z]) => new THREE.Vector3(x, b.y, z).project(camera));
+      const x = r.left + (p[0].x * 0.5 + 0.5) * r.width, y = r.top + (-p[0].y * 0.5 + 0.5) * r.height;
+      return { x, y, w: r.left + (p[1].x * 0.5 + 0.5) * r.width - x, h: r.top + (-p[1].y * 0.5 + 0.5) * r.height - y };
+    },
     dispose: () => {
       disposed = true;
       cancelAnimationFrame(raf); cancelAnimationFrame(pending);
@@ -1606,10 +1489,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       o.canvas.removeEventListener("pointerdown", onDown);
       o.canvas.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointermove", onWinMove);
+      window.removeEventListener("intro:exit", onOpen);
+      gsap.killTweensOf(intro); cancelAnimationFrame(hoverFrame);
       document.removeEventListener("visibilitychange", onVis);
       win.dispose();
       disposeTree(scene);
-      monitorTex.dispose();
+      monitorTex.dispose(); hintTex.dispose(); monitorShader.dispose();
       pcScreenTex.dispose();
       renderer?.dispose();
       renderer?.forceContextLoss();

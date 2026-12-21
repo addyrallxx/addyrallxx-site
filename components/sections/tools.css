@@ -1,41 +1,238 @@
+/*
+ * Tools section styles: Ash Form (#18) mist sphere panel and charcoal skills
+ * panel with oversized GPU-composited drifting gradient layers (60 percent
+ * width travel over 14 s, transform only, paused offscreen and under reduced
+ * motion).
+ * Imported by components/sections/tools.tsx.
+ */
 @layer components {
-  /* Hide the section-level reveal hairline so no stray horizontal rule crosses above the tools cards. */
-  .tools .section-hairline { display: none; }
-  /* Charcoal list card (#18 Ash Form): GPU-composited drifting gradient layer, paused offscreen and under reduced motion. */
-  html .skills-list { --row-wdth: 100; position: relative; isolation: isolate; overflow: hidden; display: block; background: #242329; color: #F3F4F2; padding: clamp(24px, 3vw, 48px); border-radius: 20px; }
-  .skills-list::before { content: ""; position: absolute; inset: -15%; z-index: -2; pointer-events: none; background: radial-gradient(54% 50% at 20% 24%, rgb(59 47 92 / .45) 0%, transparent 72%), radial-gradient(48% 46% at 82% 78%, rgb(223 133 93 / .10) 0%, transparent 70%), radial-gradient(62% 60% at 72% 22%, #38383F 0%, transparent 72%), linear-gradient(160deg, #38383F 0%, #2B2A31 55%, #242329 100%); animation: skills-charcoal-drift 24s cubic-bezier(.37, 0, .63, 1) infinite alternate; animation-play-state: paused; }
-  .skills-list[data-visible="true"]:not([data-paused="true"])::before { animation-play-state: running; will-change: transform; }
-  .skills-list::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url('/textures/paper-grain-01.webp') repeat; opacity: .025; }
-  .skills-flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
-  .skill-ink { color: #F3F4F2; font-variation-settings: "wdth" var(--row-wdth, 100); letter-spacing: -.01em; }
-  .skill-group { min-width: 0; }
-  html .skills-list h3 { width: fit-content; color: #BECFD4; }
-  html .skills-list button { color: inherit; font-size: 11px; letter-spacing: .07em; padding: 0; }
-  /* #EE9C76 keeps >= 4.61:1 contrast against every frame of the moving charcoal + 10% copper wash gradient. */
-  html .skills-list button[aria-pressed="true"] { color: #EE9C76; text-decoration: underline; text-underline-offset: 6px; }
-  .skills-list button:focus-visible { outline: 2px solid #EE9C76; outline-offset: 4px; }
-  html .skills-list li { overflow: hidden; font-family: var(--font-display), sans-serif; font-size: clamp(16px, 1.5vw, 23px); line-height: 1.25; font-weight: 600; }
-  .skills-list li > span { display: inline-block; transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out; }
-  .skills-list[data-breathing="true"] .skill-ink:not(:hover) { transition: none; }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) { .skills-list .skill-ink:hover { font-variation-settings: "wdth" 125; letter-spacing: .02em; } }
-  @media (max-width: 719px) { .skills-flow { gap: 28px 18px; } html .skills-list li { font-size: 17px; } }
-  @media (prefers-reduced-motion: reduce) { .skills-list li > span { transition: none; font-variation-settings: "wdth" 100; } .tools .sphere-column::before, .skills-list::before { animation: none; transform: none; will-change: auto; } }
-  @media (forced-colors: active) { .skill-ink { color: CanvasText; } }
-  /* Sphere ground: drifting grainy mist gradient with faint copper bloom at 10% (ai-background-styles #9), no canvas or SVG lines. */
-  .tools .sphere-column { align-self: start; position: sticky; top: 96px; padding: clamp(16px, 2vw, 32px); border-radius: 20px; overflow: hidden; isolation: isolate; background: #D9E3E4; }
-  .tools .sphere-column::before { content: ""; position: absolute; inset: -15%; z-index: -2; pointer-events: none; background: radial-gradient(50% 48% at 74% 26%, rgb(223 133 93 / .10) 0%, transparent 70%), radial-gradient(62% 58% at 22% 24%, #EDF1F0 0%, transparent 72%), radial-gradient(66% 62% at 80% 78%, #BECFD4 0%, transparent 72%), linear-gradient(135deg, #EDF1F0 0%, #D9E3E4 50%, #BECFD4 100%); animation: sphere-mist-drift 24s cubic-bezier(.37, 0, .63, 1) infinite alternate; animation-play-state: paused; }
-  .tools .sphere-column[data-visible="true"]:not([data-paused="true"])::before { animation-play-state: running; will-change: transform; }
-  .sphere-column::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: url('/textures/paper-grain-01.webp') repeat; opacity: .025; }
-  @media (max-width: 719px) { .tools .sphere-column { position: relative; top: auto; } }
-  .sphere-item[data-disc="true"] { background: #242329; border-radius: 50%; }
-  .sphere-item[data-disc="true"] .skill-icon { width: 62%; height: 62%; }
+  .tools .section-hairline {
+    display: none;
+  }
+
+  .tools-container {
+    max-width: 1440px;
+    margin-inline: auto;
+  }
+
+  /* Charcoal list card (#18 Ash Form): oversized 260% gradient layer drifts 60% of its width. */
+  html .skills-list {
+    --row-wdth: 100;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: block;
+    background: #242329;
+    color: #F3F4F2;
+    padding: clamp(24px, 3vw, 48px);
+    border-radius: 20px;
+  }
+
+  .skills-list::before {
+    content: "";
+    position: absolute;
+    width: 260%;
+    height: 220%;
+    left: -80%;
+    top: -60%;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(28% 36% at 24% 34%, rgb(74 62 114 / 0.52) 0%, transparent 68%),
+      radial-gradient(26% 34% at 76% 64%, rgb(223 133 93 / 0.14) 0%, transparent 66%),
+      radial-gradient(30% 38% at 54% 26%, rgb(92 92 108 / 0.45) 0%, transparent 70%),
+      linear-gradient(125deg, #242329 0%, #3A3944 30%, #242329 55%, #3D3B46 80%, #242329 100%);
+    animation: skills-charcoal-drift 14s ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+
+  .skills-list[data-visible="true"]:not([data-paused="true"])::before {
+    animation-play-state: running;
+    will-change: transform;
+  }
+
+  .skills-list::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url('/textures/paper-grain-01.webp') repeat;
+    opacity: 0.025;
+  }
+
+  .skills-flow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+
+  .skill-ink {
+    color: #F3F4F2;
+    font-variation-settings: "wdth" var(--row-wdth, 100);
+    letter-spacing: -0.01em;
+  }
+
+  .skill-group {
+    min-width: 0;
+  }
+
+  html .skills-list h3 {
+    width: fit-content;
+    color: #BECFD4;
+  }
+
+  html .skills-list button {
+    color: inherit;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    padding: 0;
+  }
+
+  /* #F2A885 keeps >= 4.8:1 contrast against every frame of the drifting charcoal gradient. */
+  html .skills-list button[aria-pressed="true"] {
+    color: #F2A885;
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+
+  .skills-list button:focus-visible {
+    outline: 2px solid #F2A885;
+    outline-offset: 4px;
+  }
+
+  html .skills-list li {
+    overflow: hidden;
+    font-family: var(--font-display), sans-serif;
+    font-size: clamp(16px, 1.5vw, 23px);
+    line-height: 1.25;
+    font-weight: 600;
+  }
+
+  .skills-list li > span {
+    display: inline-block;
+    transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out;
+  }
+
+  .skills-list[data-breathing="true"] .skill-ink:not(:hover) {
+    transition: none;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .skills-list .skill-ink:hover {
+      font-variation-settings: "wdth" 125;
+      letter-spacing: 0.02em;
+    }
+  }
+
+  @media (max-width: 719px) {
+    .skills-flow {
+      gap: 28px 18px;
+    }
+
+    html .skills-list li {
+      font-size: 17px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skills-list li > span {
+      transition: none;
+      font-variation-settings: "wdth" 100;
+    }
+
+    .tools .sphere-column::before,
+    .skills-list::before {
+      animation: none;
+      transform: none;
+      will-change: auto;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .skill-ink {
+      color: CanvasText;
+    }
+  }
+
+  /* Sphere ground: oversized 260% grainy mist gradient with soft copper bloom, 60% travel over 14 s. */
+  .tools .sphere-column {
+    align-self: start;
+    position: sticky;
+    top: 96px;
+    padding: clamp(16px, 2vw, 32px);
+    border-radius: 20px;
+    overflow: hidden;
+    isolation: isolate;
+    background: #D9E3E4;
+  }
+
+  .tools .sphere-column::before {
+    content: "";
+    position: absolute;
+    width: 260%;
+    height: 220%;
+    left: -80%;
+    top: -60%;
+    z-index: -2;
+    pointer-events: none;
+    background:
+      radial-gradient(28% 36% at 28% 32%, rgb(223 133 93 / 0.18) 0%, transparent 66%),
+      radial-gradient(30% 38% at 72% 66%, #EDF1F0 0%, transparent 68%),
+      radial-gradient(32% 40% at 50% 48%, #B7CBD1 0%, transparent 68%),
+      linear-gradient(125deg, #EDF1F0 0%, #C6D6DA 32%, #EDF1F0 58%, #BECFD4 84%, #EDF1F0 100%);
+    animation: sphere-mist-drift 14s ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+
+  .tools .sphere-column[data-visible="true"]:not([data-paused="true"])::before {
+    animation-play-state: running;
+    will-change: transform;
+  }
+
+  .sphere-column::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url('/textures/paper-grain-01.webp') repeat;
+    opacity: 0.025;
+  }
+
+  @media (max-width: 719px) {
+    .tools .sphere-column {
+      position: relative;
+      top: auto;
+    }
+  }
+
+  .sphere-item[data-disc="true"] {
+    background: #242329;
+    border-radius: 50%;
+  }
+
+  .sphere-item[data-disc="true"] .skill-icon {
+    width: 62%;
+    height: 62%;
+  }
 }
-/* Oversized (130 percent) layers travel 12 percent end to end over 24 s, alternating; grain stays still. */
+
+/* Oversized (260%) layers travel 60% of their own width over 14 s; grain stays still. */
 @keyframes sphere-mist-drift {
-  0% { transform: translate3d(-6%, -4%, 0); }
-  100% { transform: translate3d(6%, 4%, 0); }
+  0% {
+    transform: translate3d(-30%, -12%, 0);
+  }
+  100% {
+    transform: translate3d(30%, 12%, 0);
+  }
 }
+
 @keyframes skills-charcoal-drift {
-  0% { transform: translate3d(6%, -4%, 0); }
-  100% { transform: translate3d(-6%, 4%, 0); }
+  0% {
+    transform: translate3d(30%, -12%, 0);
+  }
+  100% {
+    transform: translate3d(-30%, 12%, 0);
+  }
 }

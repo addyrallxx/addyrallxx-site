@@ -1,17 +1,24 @@
 /*
  * Taste section styles: precision letter settle, 2px measurement caliper, and
- * scrubbed clip-path morphing editorial band.
+ * editorial WordReveal band.
  * Imported by components/sections/taste.tsx.
  */
-@layer theme, base, components, utilities;
 @layer components {
   .taste {
     position: relative;
+    background: var(--bg);
     scroll-margin-top: 96px;
+  }
+
+  .taste-container {
+    max-width: 1440px;
+    margin-inline: auto;
   }
 
   .taste .section-heading {
     line-height: 0.94;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
 
   .taste .section-line {
@@ -35,9 +42,9 @@
   .taste-measure {
     position: absolute;
     right: -1px;
-    bottom: -.22em;
+    bottom: -0.22em;
     width: 2px;
-    height: .35em;
+    height: 0.35em;
     color: var(--accent-ink);
     border-inline: 1px solid currentColor;
     opacity: 0;
@@ -66,19 +73,19 @@
 
   .taste-band {
     border-top: 1px solid var(--line);
-    padding-top: clamp(20px, 2.5vw, 36px);
-    will-change: transform, opacity;
+    padding-top: clamp(24px, 3vw, 44px);
   }
 
-  @media (max-width: 767px) {
-    .taste .section-body {
-      padding-inline: 20px;
-    }
+  .taste-body {
+    font-size: clamp(18px, 1.5vw, 24px);
+    line-height: 1.5;
+    color: var(--ink);
+    max-width: 44ch;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .taste-band {
-      will-change: auto;
+  @media (max-width: 719px) {
+    .taste-body {
+      font-size: 18px;
     }
   }
 }

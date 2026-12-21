@@ -1,154 +1,219 @@
 "use client";
 
 /*
- * Info section: sticky profile column with scrubbed graduation year parallax,
- * timeline progress line, gentle section clip-path morph, and chapter depth reveals.
+ * Info section: opens with display-size WordReveal bio, then a huge "2028"
+ * numeral whose fill rises via compositor-only counter-transform with
+ * INFO.yearLabel beside it, followed by the four life chapters as a single
+ * pinned cross-dissolve sequence on desktop and a vertical flow on phones.
  * Rendered by app/page.tsx.
- * Vault techniques: I03 Parallax, I01 gentle container morph, and scrubbed rule draw.
  */
 import { useEffect, useRef } from "react";
+import Image from "next/image";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { INFO } from "@/lib/content";
-import { SectionReveal } from "@/components/ui/section-reveal";
+import { WordReveal, runOnWarm } from "@/components/ui/word-reveal";
 import "./info.css";
 
-/** Renders the Info bio and timeline chapters with scrubbed depth and sticky framing. */
+/** Renders the Info bio, rising 2028 numeral, and pinned/vertical chapters. */
 export function Info() {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const el = root.current;
     if (!el) return;
 
-    // Hidden states are armed inside the client effect so failed hydration leaves copy visible.
-    const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const chars = Array.from(el.querySelectorAll<HTMLElement>(".info-char"));
-      const rules = Array.from(el.querySelectorAll<HTMLElement>(".info-rule"));
-      const chapters = Array.from(el.querySelectorAll<HTMLElement>(".info-chapter"));
-      const mobile = innerWidth < 720;
+    let media: gsap.MatchMedia | undefined;
+    const cancel = runOnWarm(() => {
+      gsap.registerPlugin(ScrollTrigger);
+      media = gsap.matchMedia();
 
-      // Compositor-only transform settle avoids per-frame clip-path repaints on phone.
-      gsap.fromTo(
-        el,
-        { y: mobile ? 14 : 24, scale: mobile ? 0.99 : 0.985 },
-        {
-          y: 0,
-          scale: 1,
-          ease: "none",
-          scrollTrigger: { trigger: el, start: "top 95%", end: "top 50%", scrub: 0.75 },
-        },
-      );
+      // Rising fill on the 2028 numeral (clip by counter-transform, no clip-path repaint).
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const yearBand = el.querySelector<HTMLElement>(".info-year-band");
+        const fillClip = el.querySelector<HTMLElement>(".info-year-fill-clip");
+        const fillInner = el.querySelector<HTMLElement>(".info-year-fill-inner");
 
-      // Staggered vertical parallax on the oversized graduation year digits.
-      gsap.fromTo(
-        el.querySelectorAll(".info-year-digit"),
-        { yPercent: mobile ? 12 : 22 },
-        {
-          yPercent: mobile ? -4 : -8,
-          stagger: 0.05,
-          ease: "none",
-          scrollTrigger: { trigger: el, start: "top bottom", end: "center center", scrub: 0.75 },
-        },
-      );
-
-      // Timeline spine fills in sync with scroll through the chapters.
-      gsap.fromTo(
-        el.querySelector(".info-timeline-progress"),
-        { scaleY: 0 },
-        {
-          scaleY: 1,
-          ease: "none",
-          scrollTrigger: { trigger: el.querySelector(".info-lists"), start: "top 72%", end: "bottom 58%", scrub: 0.65 },
-        },
-      );
-
-      // Each chapter settles upward with subtle opacity lift.
-      chapters.forEach(chapter => {
-        gsap.fromTo(
-          chapter,
-          { y: mobile ? 16 : 28 },
-          {
-            y: 0,
-            ease: "none",
-            scrollTrigger: { trigger: chapter, start: "top 92%", end: "top 62%", scrub: 0.8 },
-          },
-        );
+        if (yearBand && fillClip && fillInner) {
+          gsap
+            .timeline({
+              defaults: { ease: "none" },
+              scrollTrigger: {
+                trigger: yearBand,
+                start: "top 86%",
+                end: "top 34%",
+                scrub: 0.35,
+              },
+            })
+            .fromTo(fillClip, { yPercent: 100 }, { yPercent: 0, duration: 1 }, 0)
+            .fromTo(fillInner, { yPercent: -100 }, { yPercent: 0, duration: 1 }, 0);
+        }
       });
 
-      gsap.set(chars, { yPercent: 105 });
-      gsap.set(rules, { scaleX: 0 });
-      const observer = new IntersectionObserver(
-        entries => {
-          entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            observer.unobserve(entry.target);
-            if (entry.target.classList.contains("info-title")) {
-              gsap.to(chars, { yPercent: 0, duration: 0.7, ease: "power3.out", stagger: 0.03, overwrite: "auto" });
-            } else {
-              gsap.to(entry.target.querySelector(".info-rule"), {
-                scaleX: 1,
-                duration: 0.7,
-                ease: "power3.out",
-                overwrite: "auto",
-              });
-            }
+      // Desktop: one pinned sequence where image cross-dissolves/drifts and chapter copy swaps cleanly.
+      media.add("(min-width: 720px) and (prefers-reduced-motion: no-preference)", () => {
+        const stage = el.querySelector<HTMLElement>(".info-chapters-stage");
+        const medias = Array.from(el.querySelectorAll<HTMLElement>(".info-chapter-media"));
+        const copies = Array.from(el.querySelectorAll<HTMLElement>(".info-chapter-copy"));
+        if (!stage || medias.length === 0 || copies.length === 0) return;
+
+        const wordGroups = copies.map(copy =>
+          Array.from(copy.querySelectorAll<HTMLElement>(".wr-word")),
+        );
+
+        // Initial settled state for chapter 0; chapters 1..n start hidden.
+        medias.forEach((node, i) => {
+          gsap.set(node, {
+            opacity: i === 0 ? 1 : 0,
+            y: i === 0 ? 0 : 20,
+            scale: i === 0 ? 1 : 1.04,
+            zIndex: i + 1,
           });
-        },
-        { rootMargin: "0px 0px -10% 0px" },
-      );
+        });
+        copies.forEach((node, i) => {
+          gsap.set(node, {
+            opacity: i === 0 ? 1 : 0,
+            y: i === 0 ? 0 : 20,
+          });
+          if (wordGroups[i].length) {
+            gsap.set(wordGroups[i], { opacity: 0.18 });
+          }
+        });
 
-      const title = el.querySelector(".info-title");
-      if (title) observer.observe(title);
-      el.querySelectorAll(".info-row").forEach(row => observer.observe(row));
+        const tl = gsap.timeline({
+          defaults: { ease: "none" },
+          scrollTrigger: {
+            trigger: stage,
+            start: "top top",
+            end: "+=300%",
+            pin: true,
+            scrub: 0.35,
+            anticipatePin: 1,
+          },
+        });
 
-      return () => {
-        observer.disconnect();
-        gsap.killTweensOf([...chars, ...rules]);
-        gsap.set([...chars, ...rules], { clearProps: "transform" });
-      };
+        const count = medias.length;
+        for (let i = 0; i < count; i++) {
+          const start = i * 1.0;
+          const words = wordGroups[i];
+
+          if (i === 0) {
+            if (words.length) {
+              tl.to(words, { opacity: 1, stagger: 0.45 / words.length, duration: 0.12 }, 0.04);
+            }
+            tl.to(medias[0], { y: -14, duration: 0.78 }, 0);
+          } else {
+            // Image cross-dissolves while incoming copy enters only after previous copy clears.
+            tl.to(medias[i], { opacity: 1, y: 0, scale: 1, duration: 0.22 }, start - 0.1);
+            tl.to(copies[i], { opacity: 1, y: 0, duration: 0.16 }, start + 0.02);
+            if (words.length) {
+              tl.to(
+                words,
+                { opacity: 1, stagger: 0.45 / words.length, duration: 0.12 },
+                start + 0.14,
+              );
+            }
+            tl.to(medias[i], { y: -14, duration: 0.72 }, start + 0.12);
+          }
+
+          if (i < count - 1) {
+            const exitAt = start + 0.82;
+            tl.to(copies[i], { opacity: 0, y: -14, duration: 0.14 }, exitAt);
+            tl.to(medias[i], { opacity: 0, duration: 0.22 }, exitAt + 0.04);
+          }
+        }
+      });
+
+      // Mobile: normal vertical flow with per-chapter WordReveal scrub.
+      media.add("(max-width: 719px) and (prefers-reduced-motion: no-preference)", () => {
+        const copies = Array.from(el.querySelectorAll<HTMLElement>(".info-chapter-copy"));
+        copies.forEach(copy => {
+          const words = copy.querySelectorAll<HTMLElement>(".wr-word");
+          if (!words.length) return;
+          gsap.fromTo(
+            words,
+            { opacity: 0.18 },
+            {
+              opacity: 1,
+              ease: "none",
+              stagger: 0.04,
+              scrollTrigger: {
+                trigger: copy,
+                start: "top 85%",
+                end: "bottom 45%",
+                scrub: 0.25,
+              },
+            },
+          );
+        });
+      });
     });
 
-    return () => media.revert();
+    return () => {
+      cancel();
+      media?.revert();
+    };
   }, []);
 
   return (
-    <section id="info" ref={root} className="home-section info-section" aria-labelledby="info-heading">
-      <SectionReveal>
-        <h2 id="info-heading" className="sr-only info-title">
-          {INFO.label}
-        </h2>
-        <div className="editorial-grid info-grid">
-          <div className="info-profile">
-            <div className="info-year">
-              <span className="sr-only">{INFO.year}</span>
-              <span aria-hidden="true">
-                {Array.from(INFO.year).map((digit, i) => (
-                  <span className="info-year-digit" key={i}>
-                    {digit}
-                  </span>
-                ))}
-              </span>
-            </div>
-            <p className="t-label info-year-label">{INFO.yearLabel}</p>
-            <p className="t-body section-body info-bio">{INFO.bio}</p>
-          </div>
-          <div className="info-lists">
-            <span className="info-timeline" aria-hidden="true">
-              <span className="info-timeline-progress" />
-            </span>
-            {INFO.chapters.map(chapter => (
-              <div className="info-chapter" key={chapter.id}>
-                <span className="info-node" aria-hidden="true" />
-                <h3 className="t-title">{chapter.label}</h3>
-                <p className="t-body info-row">{chapter.title} {chapter.body}</p>
-              </div>
-            ))}
-          </div>
+    <section
+      id="info"
+      ref={root}
+      className="home-section info-section"
+      aria-labelledby="info-heading"
+    >
+      <h2 id="info-heading" className="sr-only">
+        {INFO.label}
+      </h2>
+
+      <div className="info-container">
+        <div className="info-bio-wrap">
+          <WordReveal as="p" text={INFO.bio} className="info-bio-display" />
         </div>
-      </SectionReveal>
+
+        <div className="info-year-band">
+          <div className="info-year-numeral">
+            <span className="sr-only">{INFO.year}</span>
+            <span className="info-year-base" aria-hidden="true">
+              {INFO.year}
+            </span>
+            <span className="info-year-fill-clip" aria-hidden="true">
+              <span className="info-year-fill-inner">{INFO.year}</span>
+            </span>
+          </div>
+          <p className="info-year-label">{INFO.yearLabel}</p>
+        </div>
+      </div>
+
+      <div className="info-chapters-stage">
+        <div className="info-chapters-grid">
+          {INFO.chapters.map(chapter => (
+            <article className="info-chapter" key={chapter.id}>
+              <div className="info-chapter-media">
+                <div className="info-chapter-frame">
+                  <Image
+                    src={chapter.image}
+                    alt={`${chapter.label}: ${chapter.title}`}
+                    fill
+                    quality={90}
+                    sizes="(max-width: 719px) 92vw, 46vw"
+                  />
+                </div>
+              </div>
+              <div className="info-chapter-copy">
+                <p className="info-chapter-label">{chapter.label}</p>
+                <h3 className="info-chapter-title">{chapter.title}</h3>
+                <WordReveal
+                  as="p"
+                  text={chapter.body}
+                  className="t-body info-chapter-body"
+                  manual
+                />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
     </section>
   );
 }

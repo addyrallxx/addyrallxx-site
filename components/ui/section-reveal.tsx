@@ -30,14 +30,18 @@ export function SectionReveal({ children }: { children: ReactNode }) {
       if (motion.matches) return () => { media.revert(); magnets.forEach(cleanup => cleanup()); };
       const targets = el.querySelectorAll(".section-body:not([data-custom-reveal]), .index-row, .e92-stripe");
       const observer = new IntersectionObserver(entries => {
+        // The hidden warm-up tour (components/intro/tour.ts) passes every section; reveals wait for a real visitor.
+        if (document.documentElement.dataset.intro === "running") return;
         entries.forEach(entry => {
           if (entry.isIntersecting) { entry.target.classList.add("is-visible"); observer.unobserve(entry.target); }
         });
       }, { rootMargin: "0px 0px -20% 0px" });
       targets.forEach(target => { target.classList.add("section-armed"); observer.observe(target); });
+      const rearm = () => targets.forEach(target => { if (!target.classList.contains("is-visible")) { observer.unobserve(target); observer.observe(target); } });
+      window.addEventListener("intro:exit", rearm, { once: true });
       const finish = () => { if (motion.matches) { targets.forEach(target => target.classList.add("is-visible")); observer.disconnect(); } };
       motion.addEventListener("change", finish);
-      return () => { media.revert(); magnets.forEach(cleanup => cleanup()); observer.disconnect(); motion.removeEventListener("change", finish); targets.forEach(target => target.classList.remove("section-armed")); };
+      return () => { media.revert(); magnets.forEach(cleanup => cleanup()); observer.disconnect(); window.removeEventListener("intro:exit", rearm); motion.removeEventListener("change", finish); targets.forEach(target => target.classList.remove("section-armed")); };
     });
   }, []);
   return <div ref={ref}><span className="section-hairline" aria-hidden="true" />{children}</div>;

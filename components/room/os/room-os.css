@@ -1,23 +1,28 @@
 /*
- * Room OS stylesheet (Palette #18 Ash Form, textures #5 speckled graphite and #7 blueprint grid).
+ * Room OS stylesheet: calm macOS-class Meridian desktop.
+ * Palette #18 Ash Form (Charcoal #242329, Mist #BECFD4 / lifted #E6ECEE, Copper #DF855D accent <= 9%).
+ * No backdrop-filter over moving content, no glows, no gradients on wallpaper or text.
  * Imported by room-os.tsx.
- * Copper (#DF855D) is strictly capped at two elements per viewport:
- *   1. .ros-back-btn bottom accent underline
- *   2. .ros-dial-arc SVG stroke in the Meridian assistant dial
  */
 
 .ros-root {
+  --ros-sky-fallback: #1f2b42;
   --ros-ground: #242329;
-  --ros-surface: #2b2a31;
-  --ros-inset: #1e1d22;
-  --ros-ink: #becfd4;
-  --ros-muted: #8e9ca1;
-  --ros-hairline: rgba(190, 207, 212, 0.14);
-  --ros-hairline-strong: rgba(190, 207, 212, 0.3);
+  --ros-surface: #25242b;
+  --ros-surface-bar: rgba(27, 26, 33, 0.9);
+  --ros-inset: #1c1b21;
+  --ros-card: #1f1e25;
+  --ros-ink: #e6ecee;
+  --ros-ink-soft: #becfd4;
+  --ros-muted: #93a2a7;
+  --ros-hairline: rgba(230, 236, 238, 0.12);
+  --ros-hairline-strong: rgba(230, 236, 238, 0.24);
   --ros-copper: #df855d;
   --ros-ok: #8fbfa2;
   --ros-warn: #d9b26f;
   --ros-risk: #d9796f;
+  --ros-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ros-ease-exit: cubic-bezier(0.4, 0, 0.2, 1);
   --ros-font-ui: var(--font-body), "Instrument Sans", system-ui, -apple-system, sans-serif;
   --ros-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
@@ -26,37 +31,14 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  background-color: var(--ros-ground);
-  /* Texture #5 speckled graphite (under 5 percent density) over #7 blueprint grid (24 px minor, 120 px major). */
-  background-image:
-    radial-gradient(rgba(190, 207, 212, 0.04) 1px, transparent 0),
-    linear-gradient(to right, rgba(190, 207, 212, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(190, 207, 212, 0.07) 1px, transparent 1px),
-    linear-gradient(to right, rgba(190, 207, 212, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(190, 207, 212, 0.04) 1px, transparent 1px);
-  background-size: 16px 16px, 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  /* Matches sky.webp midtone so frame 0 never flashes black. */
+  background-color: var(--ros-sky-fallback);
   color: var(--ros-ink);
   font-family: var(--ros-font-ui);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.4;
   overscroll-behavior: contain;
-  /* ROOM.md section 10: open as a band the height of a 21:9 screen, then expand to full height in 240 ms. */
-  animation: ros-expand 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes ros-expand {
-  from {
-    clip-path: inset(max(0px, calc((100% - 42.857vw) / 2)) 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ros-root {
-    animation: none;
-  }
+  overflow: hidden;
 }
 
 .ros-root *,
@@ -70,24 +52,74 @@
   outline-offset: 2px;
 }
 
-/* Top bar */
-.ros-topbar {
+/* Frame 0 wallpaper: pure Calgary blue hour layers, cover, zero gradients on top. */
+.ros-wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--ros-sky-fallback);
+}
+
+.ros-wallpaper-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.ros-wallpaper-sky {
+  object-position: center center;
+}
+
+.ros-wallpaper-mountains {
+  object-position: center 46%;
+}
+
+.ros-wallpaper-city {
+  object-position: center bottom;
+}
+
+/* Thin macOS-class menu bar arriving 120 ms after wallpaper. */
+.ros-menubar {
+  position: relative;
+  z-index: 40;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-  padding: 6px 16px;
-  background: var(--ros-inset);
+  height: 36px;
+  padding: 0 14px;
+  background-color: var(--ros-surface-bar);
   border-bottom: 1px solid var(--ros-hairline);
+  opacity: 0;
+  transform: translate3d(0, -10px, 0);
+  transition:
+    transform 300ms var(--ros-ease-out) 120ms,
+    opacity 260ms ease-out 120ms;
+}
+
+.ros-menubar[data-entered="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.ros-menubar-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
 .ros-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ros-ink);
@@ -95,42 +127,22 @@
 }
 
 .ros-brand-mark {
-  width: 8px;
-  height: 8px;
-  border: 1.5px solid var(--ros-ink);
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--ros-ink-soft);
   border-radius: 9999px;
 }
 
-.ros-taskbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ros-task-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--ros-hairline);
-  border-radius: 6px;
-  background: transparent;
+.ros-active-app {
+  font-size: 12.5px;
+  font-weight: 500;
   color: var(--ros-muted);
-  font-family: var(--ros-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: border-color 150ms ease-out, color 150ms ease-out, background-color 150ms ease-out;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.ros-task-btn[aria-pressed="true"] {
-  background: var(--ros-surface);
-  border-color: var(--ros-hairline-strong);
-  color: var(--ros-ink);
-}
-
-.ros-topbar-right {
+.ros-menubar-right {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -138,69 +150,122 @@
 
 .ros-clock {
   font-family: var(--ros-font-mono);
-  font-size: 14px;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  color: var(--ros-ink);
+  color: var(--ros-ink-soft);
   white-space: nowrap;
 }
 
-/* Copper accent slot 1: primary back control underline (never a fill behind text). */
+/* Copper accent slot 1: primary exit control bottom edge. */
 .ros-back-btn {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 11px;
   border: 1px solid var(--ros-hairline);
   border-bottom: 2px solid var(--ros-copper);
   border-radius: 6px;
-  background: var(--ros-surface);
+  background-color: var(--ros-ground);
   color: var(--ros-ink);
   font-family: var(--ros-font-ui);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  transition:
+    transform 140ms var(--ros-ease-out),
+    border-color 150ms ease-out,
+    background-color 150ms ease-out;
 }
 
-.ros-back-btn:hover {
-  border-color: var(--ros-hairline-strong);
-  border-bottom-color: var(--ros-copper);
+.ros-back-btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ros-back-btn:hover {
+    border-color: var(--ros-hairline-strong);
+    border-bottom-color: var(--ros-copper);
+    background-color: #2e2d35;
+  }
 }
 
 /* Desktop stage */
 .ros-stage {
   position: relative;
+  z-index: 10;
   flex: 1 1 auto;
   overflow: hidden;
   width: 100%;
-  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  transition: opacity 260ms ease-out 140ms;
 }
 
-/* Window frame */
-.ros-window {
+.ros-stage[data-entered="true"] {
+  opacity: 1;
+}
+
+/* Outer positioning layer driven directly via translate3d during drag and momentum. */
+.ros-window-pos {
   position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.ros-window-pos--open {
+  pointer-events: auto;
+}
+
+/* Inner window shell owning dock-anchored scale and opacity open/minimise transitions. */
+.ros-window {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--ros-surface);
+  background-color: var(--ros-surface);
   border: 1px solid var(--ros-hairline);
-  border-radius: 10px;
+  border-top-color: rgba(230, 236, 238, 0.2);
+  border-radius: 12px;
   overflow: hidden;
+  box-shadow: 0 22px 54px rgba(10, 11, 16, 0.45);
+  opacity: 0;
+  transform: scale(0.2);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 320ms var(--ros-ease-exit),
+    opacity 220ms ease-out,
+    visibility 0ms linear 320ms;
+}
+
+.ros-window[data-open="true"] {
+  opacity: 1;
+  transform: scale(1);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform 420ms var(--ros-ease-out),
+    opacity 320ms var(--ros-ease-out),
+    visibility 0ms linear 0ms;
 }
 
 .ros-window--active {
   border-color: var(--ros-hairline-strong);
+  border-top-color: rgba(230, 236, 238, 0.28);
 }
 
 .ros-window-header {
   flex: 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 8px 0 16px;
-  background: var(--ros-inset);
+  height: 40px;
+  padding: 0 12px;
+  background-color: var(--ros-inset);
   border-bottom: 1px solid var(--ros-hairline);
   cursor: grab;
   user-select: none;
@@ -211,123 +276,250 @@
   cursor: grabbing;
 }
 
-.ros-window-title {
-  margin: 0;
-  font-family: var(--ros-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ros-ink);
+.ros-window-controls {
+  display: flex;
+  align-items: center;
 }
 
-.ros-window-hide {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 10px;
+.ros-window-min-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9999px;
   background: transparent;
-  color: var(--ros-muted);
-  font-family: var(--ros-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 120ms var(--ros-ease-out);
 }
 
-.ros-window-hide:hover {
-  color: var(--ros-ink);
+.ros-window-min-btn:active {
+  transform: scale(0.92);
+}
+
+.ros-window-min-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background-color: #d9b26f;
+  border: 1px solid rgba(18, 17, 22, 0.35);
+  transition: transform 140ms var(--ros-ease-out), background-color 140ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ros-window-min-btn:hover .ros-window-min-dot {
+    transform: scale(1.12);
+    background-color: #e6c380;
+  }
+}
+
+.ros-window-title {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ros-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ros-window-header-spacer {
+  width: 56px;
 }
 
 .ros-window-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px;
+  padding: 18px 20px 22px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(190, 207, 212, 0.26) transparent;
 }
 
-/* Projects window */
+/* Hero Projects gallery */
+.ros-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .ros-projects-meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--ros-hairline);
 }
 
 .ros-projects-subtitle {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--ros-muted);
 }
 
 .ros-projects-count {
   font-family: var(--ros-font-mono);
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   color: var(--ros-muted);
+  white-space: nowrap;
 }
 
-.ros-project-list {
+.ros-project-grid {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.ros-project-link {
+.ros-tile-item--featured {
+  grid-column: 1 / -1;
+}
+
+.ros-tile {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  min-height: 44px;
-  padding: 10px 12px;
   border: 1px solid var(--ros-hairline);
-  border-radius: 6px;
-  background: var(--ros-inset);
+  border-radius: 10px;
+  background-color: var(--ros-card);
   color: var(--ros-ink);
   text-decoration: none;
+  overflow: hidden;
   touch-action: manipulation;
-  transition: border-color 150ms ease-out;
+  transition:
+    transform 180ms var(--ros-ease-out),
+    border-color 180ms ease-out;
 }
 
-.ros-project-link:hover {
-  border-color: var(--ros-hairline-strong);
+.ros-tile:active {
+  transform: scale(0.99);
 }
 
-.ros-project-top {
+@media (hover: hover) and (pointer: fine) {
+  .ros-tile:hover {
+    border-color: var(--ros-hairline-strong);
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+.ros-tile-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background-color: #16151b;
+  overflow: hidden;
+}
+
+.ros-tile-item--featured .ros-tile-media {
+  aspect-ratio: 21 / 9;
+}
+
+.ros-tile-poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform 260ms var(--ros-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ros-tile:hover .ros-tile-poster {
+    transform: scale(1.02);
+  }
+}
+
+.ros-tile-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+.ros-tile-video--contain {
+  object-fit: contain;
+  background-color: #16151b;
+}
+
+.ros-tile-video--ready {
+  opacity: 1;
+}
+
+.ros-tile-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px 13px;
+}
+
+.ros-tile-top {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ros-tile-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ros-ink);
+}
+
+.ros-tile-kind {
+  font-family: var(--ros-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ros-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ros-tile-bottom {
+  display: flex;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
 }
 
-.ros-project-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ros-ink);
-}
-
-.ros-project-kind {
-  font-family: var(--ros-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ros-muted);
-  text-align: right;
-}
-
-.ros-project-line {
+.ros-tile-line {
   margin: 0;
   font-size: 13px;
+  line-height: 1.42;
   color: var(--ros-muted);
+}
+
+.ros-tile-open {
+  flex: 0 0 auto;
+  font-family: var(--ros-font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ros-ink-soft);
+  opacity: 0.65;
+  transition: opacity 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ros-tile:hover .ros-tile-open {
+    opacity: 1;
+  }
 }
 
 /* Terminal window */
@@ -335,11 +527,11 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-height: 220px;
-  background: var(--ros-inset);
+  min-height: 240px;
+  background-color: var(--ros-inset);
   border: 1px solid var(--ros-hairline);
-  border-radius: 6px;
-  padding: 12px;
+  border-radius: 8px;
+  padding: 12px 14px;
   font-family: var(--ros-font-mono);
   font-size: 13px;
   line-height: 1.5;
@@ -378,7 +570,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 40px;
   border-top: 1px solid var(--ros-hairline);
   padding-top: 6px;
 }
@@ -392,20 +584,14 @@
 .ros-terminal-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 44px;
+  min-height: 36px;
   border: 0;
   background: transparent;
   color: var(--ros-ink);
   font-family: var(--ros-font-mono);
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
   padding: 0;
-}
-
-.ros-terminal-input:focus-visible {
-  outline: 2px solid var(--ros-ink);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* Meridian Assistant window */
@@ -475,7 +661,7 @@
 
 .ros-assistant-request {
   margin: 0 0 4px 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--ros-ink);
 }
@@ -500,9 +686,9 @@
 
 .ros-lane {
   padding: 10px 12px;
-  background: var(--ros-inset);
+  background-color: var(--ros-inset);
   border: 1px solid var(--ros-hairline);
-  border-radius: 6px;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -557,75 +743,288 @@
 }
 
 .ros-pip--planned {
-  background: var(--ros-muted);
+  background-color: var(--ros-muted);
   border-color: var(--ros-muted);
 }
 
 .ros-pip--building {
-  background: var(--ros-warn);
+  background-color: var(--ros-warn);
   border-color: var(--ros-warn);
 }
 
 .ros-pip--review {
-  background: var(--ros-risk);
+  background-color: var(--ros-risk);
   border-color: var(--ros-risk);
 }
 
 .ros-pip--done {
-  background: var(--ros-ok);
+  background-color: var(--ros-ok);
   border-color: var(--ros-ok);
 }
 
-/* Mobile: single stacked app view */
+/* macOS-class floating dock arriving 120 ms after wallpaper. */
+.ros-dock-wrap {
+  position: relative;
+  z-index: 40;
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 6px 16px 12px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 18px, 0);
+  transition:
+    transform 340ms var(--ros-ease-out) 120ms,
+    opacity 280ms ease-out 120ms;
+}
+
+.ros-dock-wrap[data-entered="true"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.ros-dock {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 12px 6px;
+  border-radius: 18px;
+  background-color: var(--ros-surface-bar);
+  border: 1px solid var(--ros-hairline);
+  border-top-color: rgba(230, 236, 238, 0.2);
+  box-shadow: 0 14px 36px rgba(10, 11, 16, 0.42);
+}
+
+.ros-dock-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ros-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ros-dock-glyph {
+  display: block;
+  width: 48px;
+  height: 48px;
+  transform-origin: center bottom;
+}
+
+.ros-dock-item:active .ros-dock-svg {
+  transform: scale(0.95);
+}
+
+.ros-dock-svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  transition: transform 120ms var(--ros-ease-out);
+}
+
+.ros-dock-tooltip {
+  position: absolute;
+  bottom: calc(100% + 30px);
+  left: 50%;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background-color: var(--ros-inset);
+  border: 1px solid var(--ros-hairline-strong);
+  color: var(--ros-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, 4px, 0);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms var(--ros-ease-out);
+}
+
+.ros-dock-tooltip--visible {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0);
+}
+
+/* Hidden on desktop where hover tooltips name each app; shown on phones in the bottom bar. */
+.ros-dock-label {
+  display: none;
+}
+
+.ros-dock-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background-color: var(--ros-ink-soft);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+}
+
+.ros-dock-dot--open {
+  opacity: 0.9;
+}
+
+/* Phones: full-screen wallpaper, windows as bottom sheets, dock as bottom bar. */
 @media (max-width: 767px) {
-  .ros-taskbar {
+  .ros-menubar {
+    height: 48px;
+    padding: 0 12px;
+  }
+
+  .ros-active-app {
     display: none;
   }
 
+  .ros-back-btn {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+
   .ros-stage {
-    overflow-y: auto;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ros-window-pos {
+    inset: 12px 0 0 0;
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
   }
 
   .ros-window {
-    position: static;
-    width: 100% !important;
-    height: auto !important;
-    left: auto !important;
-    top: auto !important;
-    z-index: auto !important;
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    transform-origin: center bottom !important;
+    transform: translate3d(0, 100%, 0);
+    opacity: 0;
+    transition:
+      transform 340ms var(--ros-ease-exit),
+      opacity 220ms ease-out,
+      visibility 0ms linear 340ms;
+  }
+
+  .ros-window[data-open="true"] {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    transition:
+      transform 380ms var(--ros-ease-out),
+      opacity 260ms var(--ros-ease-out),
+      visibility 0ms linear 0ms;
   }
 
   .ros-window-header {
+    height: 46px;
     cursor: default;
     touch-action: auto;
   }
 
-  .ros-window-hide {
-    display: none;
+  .ros-window-min-btn {
+    width: 44px;
+    height: 44px;
   }
 
   .ros-window-body {
-    overflow-y: visible;
+    padding: 14px 14px 20px;
   }
 
-  .ros-terminal {
-    min-height: 240px;
-    max-height: 320px;
+  .ros-project-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .ros-tile-item--featured .ros-tile-media {
+    aspect-ratio: 16 / 10;
+  }
+
+  .ros-terminal-input {
+    font-size: 16px;
   }
 
   .ros-lane-stages {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .ros-dock-wrap {
+    padding: 0;
+  }
+
+  .ros-dock {
+    width: 100%;
+    justify-content: space-around;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    box-shadow: none;
+  }
+
+  .ros-dock-item {
+    flex: 1 1 0;
+    min-height: 52px;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 6px;
+    border-radius: 10px;
+  }
+
+  .ros-dock-item--active {
+    background-color: rgba(230, 236, 238, 0.08);
+  }
+
+  .ros-dock-glyph,
+  .ros-dock-svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ros-dock-tooltip {
+    display: none;
+  }
+
+  .ros-dock-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ros-ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .ros-dock-dot {
+    display: none;
+  }
 }
 
-/* Reduced motion: disable crossfade and dial spin */
+/* Reduced motion: cross-fades only, no transforms, springs or spinning dial. */
 @media (prefers-reduced-motion: reduce) {
-  .ros-root {
-    animation: none;
+  .ros-menubar,
+  .ros-dock-wrap {
+    transform: none;
+    transition: opacity 180ms ease-out;
+  }
+
+  .ros-stage {
+    transition: opacity 180ms ease-out;
+  }
+
+  .ros-window,
+  .ros-window[data-open="true"] {
+    transform: none;
+    transition: opacity 180ms ease-out, visibility 0ms linear;
   }
 
   .ros-dial-ring {

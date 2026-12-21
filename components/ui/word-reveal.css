@@ -1,0 +1,25 @@
+/*
+ * WordReveal styles: balanced wrapping, zero layout shift, full ink by default
+ * (hydration-safe and reduced-motion-safe).
+ * Imported by components/ui/word-reveal.tsx.
+ */
+@layer components {
+  .wr-block {
+    text-wrap: pretty;
+  }
+
+  .wr-visual {
+    display: inline;
+  }
+
+  .wr-word {
+    display: inline;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wr-word {
+      opacity: 1 !important;
+    }
+  }
+}

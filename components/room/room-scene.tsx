@@ -9,13 +9,17 @@ import { ROOM } from "@/lib/content";
 import { ROOM_HOTSPOTS, type RoomHotspotId } from "@/lib/room/manifest";
 import type { RoomEngine } from "./room-engine";
 import { roomCard, roomLabel } from "./room-content";
+import { onWarm } from "@/lib/warm";
+import { RGB_DEFAULT, type RgbState } from "@/lib/room/rgb-state";
+import { NotebookOverlay, type CoverRect } from "./notebook-overlay";
 
 import "./room.css";
 
 type Lenis = { stop: () => void; start: () => void };
 const loadRoomOS = () => import("./os/room-os").then(module => ({ default: module.RoomOS }));
 const RoomOS = lazy(loadRoomOS);
-const NotebookOverlay = lazy(() => import("./notebook-overlay").then(module => ({ default: module.NotebookOverlay })));
+const loadPcMenu = () => import("./pc-menu").then(module => ({ default: module.PcMenu }));
+const PcMenu = lazy(loadPcMenu);
 
 export function RoomScene({ children }: { children?: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -28,6 +32,12 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const [card, setCard] = useState<RoomHotspotId | null>(null);
   const [os, setOs] = useState(false);
   const [nb, setNb] = useState(false);
+  const [nbFrom, setNbFrom] = useState<CoverRect | null>(null);
+  // The flipbook frame loads quietly once the opening is over, so it is ready before anyone reaches for it.
+  const [nbMounted, setNbMounted] = useState(false);
+  const [lights, setLights] = useState(false);
+  const [rgb, setRgb] = useState<RgbState>(RGB_DEFAULT);
+  const [failed, setFailed] = useState(false);
   const [phone, setPhone] = useState(false);
   // Overlays are portalled to body so they sit above the site chrome (the hero is its own stacking context).
   const client = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -36,7 +46,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   /** Return to the home framing and close everything; safe to call twice. */
   const goHome = useCallback(() => {
     clearTimeout(cardTimer.current);
-    setCard(null); setOs(false); setNb(false); setFocus(null);
+    setCard(null); setOs(false); setNb(false); setLights(false); setFocus(null);
     engine.current?.flyTo(null);
     lastBtn.current?.focus();
   }, []);
@@ -49,16 +59,18 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     const action = ROOM_HOTSPOTS.find(h => h.id === id)!.action;
     if (action === "os") void loadRoomOS().catch(() => {});
     clearTimeout(cardTimer.current);
-    setCard(null); setFocus(id);
+    setCard(null); setLights(false); setFocus(id);
+    if (action === "notebook") setNbMounted(true);
+    if (action === "lights") cardTimer.current = window.setTimeout(() => setLights(true), eng.live ? 700 : 0);
     if (action === "card") cardTimer.current = window.setTimeout(() => setCard(id), eng.live ? 600 : 0);
-    eng.flyTo(id, () => { if (action === "os") setOs(true); else if (action === "notebook") setNb(true); });
+    eng.flyTo(id, () => { if (action === "os") setOs(true); else if (action === "notebook") { setNbFrom(eng.notebookRect()); setNb(true); } });
   }, []);
 
   useEffect(() => {
     const el = wrap.current!, cv = canvas.current!;
     let disposed = false;
     let trigger: ScrollTrigger | undefined;
-    let visible = false, launched = false, posterDecoded = false, paint = 0, idle = 0, timer = 0;
+    let visible = false, launched = false, paint = 0;
     const small = matchMedia("(max-width: 719px)");
     const syncPhone = () => setPhone(small.matches);
     syncPhone();
@@ -89,48 +101,45 @@ export function RoomScene({ children }: { children?: ReactNode }) {
             if (Math.abs(fade - lastFade) > 0.004) { lastFade = fade; el.style.setProperty("--room-fade", String(fade)); }
           },
         });
-      }).catch(() => { /* The poster remains visible if the engine cannot initialize. */ });
+      }).catch(() => { setFailed(true); el.dataset.failed = ""; window.dispatchEvent(new Event("room:failed")); });
     };
-    // Let the browser paint the poster before scheduling any Three.js work.
+    // Two frames let the opening paint first; the room then builds underneath it.
     const schedule = () => {
-      // The opening loader is the buffer: the room loads underneath it while it plays (Adnan 2026-12-20).
-      if (disposed || launched || !posterDecoded || !visible || document.hidden) return;
-      cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
-      paint = requestAnimationFrame(() => {
-        paint = requestAnimationFrame(() => {
-          if (window.requestIdleCallback) idle = window.requestIdleCallback(launch);
-          else timer = window.setTimeout(launch, 0);
-        });
-      });
+      if (disposed || launched || !visible || document.hidden) return;
+      cancelAnimationFrame(paint);
+      paint = requestAnimationFrame(() => { paint = requestAnimationFrame(launch); });
     };
-    // Render only while the hero is on screen (document.hidden is handled inside the engine, never blur).
+    // Render only near the viewport (document.hidden is handled inside the engine, never blur). The margin wakes the room
+    // before it is visible, so scrolling back up always meets a fresh frame.
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       engine.current?.setVisible(visible);
       schedule();
-    });
+    }, { rootMargin: "50% 0px" });
     io.observe(el);
-    void el.querySelector<HTMLImageElement>(".room-poster")!.decode().catch(() => {}).then(() => {
-      posterDecoded = true;
-      schedule();
-    });
+    const cancelWarm = onWarm(() => Promise.all([loadRoomOS(), loadPcMenu()]));
+    let settle = 0;
+    const onDone = () => { settle = window.setTimeout(() => setNbMounted(true), 2500); };
+    const onFail = () => setFailed(true);
+    window.addEventListener("room:failed", onFail);
     document.addEventListener("visibilitychange", schedule);
-    window.addEventListener("intro:done", schedule);
+    window.addEventListener("intro:done", onDone);
     return () => {
       disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
       document.removeEventListener("visibilitychange", schedule);
-      window.removeEventListener("intro:done", schedule);
-      cancelAnimationFrame(paint); window.cancelIdleCallback?.(idle); clearTimeout(timer);
+      window.removeEventListener("intro:done", onDone); window.removeEventListener("room:failed", onFail);
+      cancelAnimationFrame(paint); clearTimeout(settle); cancelWarm();
       trigger?.kill(); engine.current?.dispose(); engine.current = null;
     };
-  }, [activate]);
+  }, [activate, goHome]);
 
   // Esc returns home; overlays freeze page scroll while open.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && (focus || card || os || nb)) goHome(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && (focus || card || os || lights) && !nb) goHome(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [focus, card, os, nb, goHome]);
+  }, [focus, card, os, nb, lights, goHome]);
+  useEffect(() => { engine.current?.setRgb(rgb); }, [rgb]);
   useEffect(() => {
     const lenis = (window as unknown as { __lenis?: Lenis }).__lenis;
     if (os || nb) lenis?.stop(); else lenis?.start();
@@ -141,12 +150,9 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const pan = (f: "phone" | "phoneRight") => { engine.current?.panTo(f); setFrame(f); };
 
   return <div className="room-scene" ref={wrap} role="group" aria-label={ROOM.label} data-focus={focus ?? ""}>
-    <link rel="preload" as="image" href="/room/poster-800.webp" media="(max-width: 719px)" fetchPriority="high" />
-    <link rel="preload" as="image" href="/room/poster.webp" media="(min-width: 720px)" fetchPriority="high" />
-    <picture>
-      <source media="(max-width: 719px)" srcSet="/room/poster-800.webp" width={800} height={1732} />
-      <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} fetchPriority="high" alt="" />
-    </picture>
+    {/* Only for browsers that cannot run the room at all. It never loads, and never shows, anywhere else. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {failed && <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} alt="" />}
     <canvas ref={canvas} className="room-canvas" />
     <div className="room-hotspots" role="group" aria-label={ROOM.label}>
       {ROOM_HOTSPOTS.map(h => <button key={h.id} type="button" className="room-hs" aria-label={roomLabel(h.id)}
@@ -161,7 +167,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       <button type="button" className="room-pan room-pan-left" aria-hidden="true" tabIndex={-1} hidden={frame === "phone"} onClick={() => pan("phone")}>&lsaquo;</button>
       <button type="button" className="room-pan room-pan-right" aria-hidden="true" tabIndex={-1} hidden={frame === "phoneRight"} onClick={() => pan("phoneRight")}>&rsaquo;</button>
     </>}
-    {focus && !os && !nb && <button type="button" className="room-back" onClick={goHome}>{ROOM.back}</button>}
+    {focus && !os && !nb && !lights && <button type="button" className="room-back" onClick={goHome}>{ROOM.back}</button>}
     {data && <aside className="room-card" aria-label={data.title}>
             <h2 className="room-card-title">{data.title}</h2>
       <p className="room-card-body t-body">{data.body}</p>
@@ -171,8 +177,9 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       </div>
     </aside>}
     {client && createPortal(<>
-      {os && <Suspense fallback={null}><RoomOS open onClose={goHome} /></Suspense>}
-      {nb && <Suspense fallback={null}><NotebookOverlay open onClose={goHome} /></Suspense>}
+      {os && <Suspense fallback={null}><div className="room-os-in"><RoomOS open onClose={goHome} /></div></Suspense>}
+      {nbMounted && <NotebookOverlay open={nb} from={nbFrom} onClose={goHome} />}
+      {lights && <Suspense fallback={null}><PcMenu state={rgb} onChange={setRgb} onClose={goHome} /></Suspense>}
     </>, document.body)}
   </div>;
 }

@@ -40,14 +40,14 @@ export default function SmoothScroll() {
       media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const lenis: LenisInstance = new Lenis({
-          lerp: 0.1,
+          lerp: 0.085,
           wheelMultiplier: 0.9,
           touchMultiplier: 1.4,
         });
         const raf = (time: number) => { if (!document.hidden) lenis.raf(time * 1000); };
         gsapMod.ticker.add(raf);
         gsapMod.ticker.lagSmoothing(0);
-        gsapMod.ticker.fps(60);
+        // No fps cap: scrolling follows the display. A 60 fps cap on a 144 or 240 Hz panel reads as judder.
         visibility();
         window.__lenis = lenis;
         // Lazy sections change the page height after ScrollTriggers are created (the page grew about 800 px after
@@ -60,9 +60,12 @@ export default function SmoothScroll() {
           if (Math.abs(h - lastHeight) < 2) return;
           lastHeight = h;
           clearTimeout(refreshTimer);
-          refreshTimer = window.setTimeout(() => {
+          // Never re-measure under a moving page: that is what a visible snap is. Wait until scrolling has settled.
+          const settle = () => {
+            if (Math.abs(lenis.velocity) > 0.05 || lenis.isScrolling) { refreshTimer = window.setTimeout(settle, 160); return; }
             void import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => { ScrollTrigger.refresh(); lenis.resize(); });
-          }, 180);
+          };
+          refreshTimer = window.setTimeout(settle, 180);
         });
         heightWatch.observe(document.body);
         return () => {
