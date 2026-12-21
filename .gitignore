@@ -46,3 +46,4 @@ components/**/brief*.md
 components/**/report*.md
 public/**/report.md
 assets-src/
+.playwright-cli/
