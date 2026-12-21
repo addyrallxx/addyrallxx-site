@@ -159,6 +159,10 @@ export function PageTransition({ children }: { children: ReactNode }) {
 
     void (async () => {
       await document.fonts.ready;
+      // Going home: keep the sheet closed until the room has drawn its first frame, so it never opens on an empty canvas.
+      if (target.path === "/" && !target.hash && !document.querySelector(".room-scene[data-ready]")) {
+        await Promise.race([new Promise(r => window.addEventListener("room:ready", r, { once: true })), new Promise(r => setTimeout(r, 5000))]);
+      }
       await frame();
       await frame();
       if (cancelled || pending.current?.id !== target.id) return;

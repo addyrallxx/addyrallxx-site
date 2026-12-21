@@ -37,6 +37,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const [lights, setLights] = useState(false);
   const [rgb, setRgb] = useState<RgbState>(RGB_DEFAULT);
   const [failed, setFailed] = useState(false);
+  const [epoch, setEpoch] = useState(0); // bumped when the GPU context is lost, to rebuild on a fresh canvas
   const [phone, setPhone] = useState(false);
   // Overlays are portalled to body so they sit above the site chrome (the hero is its own stacking context).
   const client = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -68,6 +69,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   useEffect(() => {
     const el = wrap.current!, cv = canvas.current!;
     let disposed = false;
+    const life = new AbortController();
     let trigger: ScrollTrigger | undefined;
     let visible = false, launched = false, paint = 0;
     const small = matchMedia("(max-width: 719px)");
@@ -85,7 +87,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       void Promise.all([import("./room-engine"), import("gsap/ScrollTrigger"), import("gsap")]).then(async ([m, { ScrollTrigger }, { gsap }]) => {
         if (disposed) return;
         const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower,
-          isVisible: () => visible && !disposed, onPick: id => activate(id), onHome: goHome });
+          isVisible: () => visible && !disposed, onPick: id => activate(id), onHome: goHome, signal: life.signal, onLost: () => setEpoch(n => n + 1) });
         if (disposed) { eng.dispose(); return; }
         engine.current = eng;
         // Tilt toward the notebook and fade the UI through the first 0.8 viewport heights.
@@ -100,7 +102,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
             if (Math.abs(fade - lastFade) > 0.004) { lastFade = fade; el.style.setProperty("--room-fade", String(fade)); }
           },
         });
-      }).catch(() => { setFailed(true); el.dataset.failed = ""; window.dispatchEvent(new Event("room:failed")); });
+      }).catch(() => { if (disposed) return; setFailed(true); el.dataset.failed = ""; window.dispatchEvent(new Event("room:failed")); });
     };
     // Two frames let the opening paint first; the room then builds underneath it.
     const schedule = () => {
@@ -122,13 +124,13 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     window.addEventListener("room:failed", onFail);
     document.addEventListener("visibilitychange", schedule);
     return () => {
-      disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
+      disposed = true; life.abort(); clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
       document.removeEventListener("visibilitychange", schedule);
       window.removeEventListener("room:failed", onFail);
       cancelAnimationFrame(paint); cancelWarm();
       trigger?.kill(); engine.current?.dispose(); engine.current = null;
     };
-  }, [activate, goHome]);
+  }, [activate, goHome, epoch]);
 
   // Esc returns home; overlays freeze page scroll while open.
   useEffect(() => {
@@ -138,8 +140,9 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   }, [focus, card, os, nb, lights, goHome]);
   useEffect(() => { engine.current?.setRgb(rgb); }, [rgb]);
   useEffect(() => {
+    if (!os && !nb) return;
     const lenis = (window as unknown as { __lenis?: Lenis }).__lenis;
-    if (os || nb) lenis?.stop(); else lenis?.start();
+    lenis?.stop();
     return () => lenis?.start();
   }, [os, nb]);
 
@@ -150,7 +153,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     {/* Only for browsers that cannot run the room at all. It never loads, and never shows, anywhere else. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {failed && <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} alt="" />}
-    <canvas ref={canvas} className="room-canvas" />
+    <canvas key={epoch} ref={canvas} className="room-canvas" />
     <div className="room-hotspots" role="group" aria-label={ROOM.label}>
       {ROOM_HOTSPOTS.map(h => <button key={h.id} type="button" className="room-hs" aria-label={roomLabel(h.id)}
         ref={n => { if (n) btns.current.set(h.id, n); else btns.current.delete(h.id); }}

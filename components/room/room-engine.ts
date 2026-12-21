@@ -25,6 +25,10 @@ export type EngineOpts = {
   isVisible: () => boolean;
   onPick: (id: RoomHotspotId) => void;
   onHome?: () => void;
+  /** Aborted when the hero unmounts, also while models are still loading. */
+  signal: AbortSignal;
+  /** The GPU dropped the context: the shell builds a fresh engine on a fresh canvas. */
+  onLost: () => void;
 };
 export type RoomEngine = {
   live: boolean;
@@ -238,7 +242,8 @@ function setScreenImage(mat: THREE.MeshBasicMaterial, t: THREE.Texture) {
 /** Create the engine. Never throws: without WebGL it still projects hotspots over a flat ground. */
 export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   // Break setup into tasks, yielding a paint between stages on a visible tab.
-  const yieldFrame = () => new Promise<void>(resolve => {
+  const yieldFrame = () => new Promise<void>((resolve, reject) => {
+    if (o.signal.aborted) { reject(new Error("room unmounted")); return; }
     if (document.hidden) window.setTimeout(resolve, 0);
     else requestAnimationFrame(() => window.setTimeout(resolve, 0));
   });
@@ -263,7 +268,13 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     renderer.setClearColor(PAL.charcoal);
   }
   // Without WebGL the shell shows its still picture instead of an empty canvas.
-  if (!renderer) { host.dataset.failed = ""; emit("room:failed"); }
+  if (!renderer) {
+    host.dataset.failed = ""; emit("room:failed");
+    const none = () => {};
+    return { live: false, frame: () => "phone", flyTo: (_id, done) => done?.(), panTo: none, setScroll: none, setVisible: none, setRgb: none, notebookRect: () => null, dispose: none };
+  }
+  const onLost = () => { if (!disposed) o.onLost(); };
+  o.canvas.addEventListener("webglcontextlost", onLost);
   progress(0.15);
 
   const scene = new THREE.Scene();
@@ -911,12 +922,40 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   o.canvas.addEventListener("pointermove", onMove);
   o.canvas.addEventListener("pointerdown", onDown);
   o.canvas.addEventListener("pointerup", onUp);
-  o.canvas.addEventListener("pointerleave", () => setHover(null));
+  const onLeave = () => setHover(null);
+  o.canvas.addEventListener("pointerleave", onLeave);
   if (!o.staticMode) window.addEventListener("pointermove", onWinMove, { passive: true });
   document.addEventListener("visibilitychange", onVis);
   const onOpen = () => { gsap.to(intro, { dolly: 0, duration: 3.2, ease: "power3.out", onUpdate: invalidate }); };
   window.addEventListener("intro:exit", onOpen, { once: true });
   const ro = new ResizeObserver(resize);
+  /** Release everything. Also runs if the hero unmounts halfway through loading. */
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    delete host.dataset.ready;
+    o.canvas.removeEventListener("webglcontextlost", onLost);
+    o.canvas.removeEventListener("pointerleave", onLeave);
+    gsap.killTweensOf(arcTween);
+    ipadTexs.forEach(x => x.dispose());
+    cancelAnimationFrame(raf); cancelAnimationFrame(pending);
+    gsap.killTweensOf(rig);
+    ro.disconnect();
+    o.canvas.removeEventListener("pointermove", onMove);
+    o.canvas.removeEventListener("pointerdown", onDown);
+    o.canvas.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointermove", onWinMove);
+    window.removeEventListener("intro:exit", onOpen);
+    gsap.killTweensOf(intro); cancelAnimationFrame(hoverFrame);
+    document.removeEventListener("visibilitychange", onVis);
+    win.dispose();
+    disposeTree(scene);
+    monitorTex.dispose(); hintTex.dispose(); monitorShader.dispose();
+    pcScreenTex.dispose();
+    renderer?.dispose();
+    renderer?.forceContextLoss();
+  };
+  o.signal.addEventListener("abort", dispose, { once: true });
 
   // Place shelf and desk props per backlog 1, 2, 10 (desk cone & thread removed).
   const box = new THREE.Box3();
@@ -1362,7 +1401,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   // totaltex in /room/opt/ is Draco-compressed; load its uncompressed WebP GLB from /room/.
   const UNOPT_GLBS = new Set(["totaltex"]);
   const glbUrl = (name: string) => UNOPT_GLBS.has(name) ? `/room/${name}.glb` : `/room/opt/${name}.glb`;
-  const loads = names.map(name => fetch(glbUrl(name), { priority: o.lowPower ? "low" : "auto" })
+  const loads = names.map(name => fetch(glbUrl(name), { priority: o.lowPower ? "low" : "auto", signal: o.signal })
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));
   const backdrop = win.loadRealBackdrop(invalidate);
   for (const [index, name] of names.entries()) {
@@ -1379,7 +1418,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       install(name, g.scene);
       performance.measure("room:gltf-install", { start: installStart });
       progress(0.3 + 0.65 * (index + 1) / names.length);
-    } catch { /* keep the greybox piece */ }
+    } catch (error) { if (o.signal.aborted) throw error; /* One missing model never blocks the room. */ }
   }
   if (--decodingRooms === 0 && MeshoptDecoder.supported) setMeshoptWorkerCount(0);
   if (!shell) { shell = buildShell(); scene.add(shell); }
@@ -1502,25 +1541,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const x = r.left + (p[0].x * 0.5 + 0.5) * r.width, y = r.top + (-p[0].y * 0.5 + 0.5) * r.height;
       return { x, y, w: r.left + (p[1].x * 0.5 + 0.5) * r.width - x, h: r.top + (-p[1].y * 0.5 + 0.5) * r.height - y };
     },
-    dispose: () => {
-      disposed = true;
-      cancelAnimationFrame(raf); cancelAnimationFrame(pending);
-      gsap.killTweensOf(rig);
-      ro.disconnect();
-      o.canvas.removeEventListener("pointermove", onMove);
-      o.canvas.removeEventListener("pointerdown", onDown);
-      o.canvas.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointermove", onWinMove);
-      window.removeEventListener("intro:exit", onOpen);
-      gsap.killTweensOf(intro); cancelAnimationFrame(hoverFrame);
-      document.removeEventListener("visibilitychange", onVis);
-      win.dispose();
-      disposeTree(scene);
-      monitorTex.dispose(); hintTex.dispose(); monitorShader.dispose();
-      pcScreenTex.dispose();
-      renderer?.dispose();
-      renderer?.forceContextLoss();
-    },
+    dispose,
   };
 }
 

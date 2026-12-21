@@ -110,7 +110,7 @@ export const SERVICES = {
 export const SIDE = {
   label: "Alongside school",
   items: [
-    { id: "puzzled", name: "Puzzled", role: "Car dealerships, online", line: "I run it with my roommate. We take a dealership's inventory, turn every car into a clean listing and handle the leads that come back. Seven dealerships across Alberta and BC at the peak, four active now.", image: "/puzzled/poster.webp", href: "/work/puzzled" },
+    { id: "puzzled", name: "Puzzled", role: "Car dealerships, online", line: "I run it with my roommate. We take a dealership's inventory, turn every car into a clean listing and handle the leads that come back. Seven dealerships across Alberta and BC at the peak, four active now.", image: "/story/puzzled.webp", href: "/work/puzzled" },
     { id: "totaltex", name: "TotalTex", role: "The family factory", line: "My father's factory in Dhaka makes the thread, trims and packaging that go into clothes. About 250 people work there. I built the system its orders run on, and I'm the named successor.", image: "/totaltex/homepage-hero.webp", href: "/work/totaltex-ops" },
     { id: "handled", name: "Handled AI", role: "My startup. Founder and CEO", line: "Something breaks at home. You send a photo, see a price range and book a licensed pro. I built it from scratch, and I still do the research, product, engineering, marketing, outreach and the books. There are four of us now.", image: "/handled/handled-home.webp", href: "/work/handled" },
     { id: "studio", name: "The studio", role: "My orchestration centre", line: "One system that runs my whole workflow and every automation tool I use. Claude, Codex and Gemini plan, build and check each other's work. Every job leaves a lesson behind, so the next one starts better.", image: "/studio/composite.webp", href: "/work/meridian" },
@@ -350,9 +350,9 @@ export const INFO = {
   yearLabel: "University of Calgary / April",
   // One scene per chapter, in the order they happened (2026-12-21). No numbers, no bullet lists.
   chapters: [
-    { id: "before", label: "Before", title: "I sold the cars first.", body: "Prime Autos in 2022, then a dealership's finance desk in 2024. I'm still an AMVIC-registered salesperson.", image: "/puzzled/poster.webp" },
-    { id: "school", label: "School", title: "Dhaka to the University of Calgary.", body: "A Levels at Mastermind in 2022, then a computer science degree. I also run operations for the Bangladeshi Students' Society.", image: "/journey-ashform/zip-1920/239.webp" },
-    { id: "now", label: "Now", title: "Two companies and a factory.", body: "Founder and CEO of Handled AI. Co-founder of Puzzled. Named successor at TotalTex.", image: "/studio/composite.webp" },
+    { id: "before", label: "Before", title: "I sold the cars first.", body: "Prime Autos in 2022, then a dealership's finance desk in 2024. I'm still an AMVIC-registered salesperson.", image: "/story/car.webp" },
+    { id: "school", label: "School", title: "Dhaka to the University of Calgary.", body: "A Levels at Mastermind in 2022, then a computer science degree. I also run operations for the Bangladeshi Students' Society.", image: "/story/school.webp" },
+    { id: "now", label: "Now", title: "Two companies and a factory.", body: "Founder and CEO of Handled AI. Co-founder of Puzzled. Named successor at TotalTex.", image: "/story/desk.webp" },
     { id: "off", label: "Off the clock", title: "A 2008 BMW 335xi.", body: "Six speed manual, Bernina Grey, mostly built by me.", image: "/e92/profile.jpg" },
   ],
 };

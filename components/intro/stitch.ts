@@ -202,11 +202,11 @@ export function startStitch(base: Surface, top: Surface, o: StitchInit, raf: (cb
   };
 
   /** Light crossing the finished satin, clipped to the letters. */
-  const mask = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(mw, mh) : null;
-  mask?.getContext("2d")!.putImageData(o.mask, 0, 0);
+  const mask: Surface = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(mw, mh) : Object.assign(document.createElement("canvas"), { width: mw, height: mh });
+  (mask.getContext("2d") as Ctx | null)?.putImageData(o.mask, 0, 0);
   const shine = (u: number) => {
     n.setTransform(1, 0, 0, 1, 0, 0); n.clearRect(0, 0, w * dpr, h * dpr);
-    if (!mask || u <= 0 || u >= 1) return;
+    if (u <= 0 || u >= 1) return;
     const x = o.x * dpr, y = o.y * dpr, e = u * u * (3 - 2 * u), at = x - mw * 0.3 + mw * 1.6 * e, band = mw * 0.2;
     n.drawImage(mask, x, y);
     n.globalCompositeOperation = "source-in";

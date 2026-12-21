@@ -6,8 +6,9 @@ import { onWarm } from "@/lib/warm";
 export function whenNearby(element: Element, start: () => void | (() => void)) {
   let cleanup: void | (() => void);
   let disposed = false;
-  const cancel = onWarm(() => new Promise<void>(resolve => {
-    setTimeout(() => { if (!disposed && element.isConnected) cleanup = start(); resolve(); }, 0);
-  }));
+  const cancel = onWarm(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    if (!disposed && element.isConnected) cleanup = start();
+  });
   return () => { disposed = true; cancel(); cleanup?.(); };
 }

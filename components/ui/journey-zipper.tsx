@@ -93,12 +93,21 @@ export function mountJourneyZipper(
   let cancelDecode: (() => void) | undefined;
   let cancelFetch: (() => void) | undefined;
 
+  const attempts = new Map<number, number>();
+  /** A frame that could not be loaded borrows its closest good neighbour. */
+  function stand(frame: number) {
+    let f = frame;
+    while (failed.has(f) && f > 0) f--;
+    while (failed.has(f) && f < LAST) f++;
+    return f;
+  }
+
   /** Paint the exact timeline sample, or leave the previous pixels intact. */
   function paint(progress: number) {
     const sample = progress * LAST;
     if (!visible || document.hidden || Math.abs(sample - shown) < .0001) return;
     const lower = Math.floor(sample), upper = Math.ceil(sample);
-    const first = images.get(lower), second = images.get(upper);
+    const first = images.get(stand(lower)), second = images.get(stand(upper));
     if (!first || !second) return;
 
     if (canvas.width !== first.width || canvas.height !== first.height) {
@@ -133,13 +142,13 @@ export function mountJourneyZipper(
     const newWindow = lower !== Math.floor(requested);
     requested = sample;
     if (newWindow) queueDecode();
-    if (!images.has(lower) || !images.has(upper)) {
+    if (!images.has(stand(lower)) || !images.has(stand(upper))) {
       queueDecode();
       if (connection?.saveData) queueFetch();
       // An integer frame inside this step can carry motion while the next blend pair decodes.
       const step = sample > index ? 1 : -1;
       sample = step > 0 ? lower : upper;
-      while ((sample - index) * step > 0 && !images.has(sample)) sample -= step;
+      while ((sample - index) * step > 0 && !images.has(stand(sample))) sample -= step;
       if ((sample - index) * step <= 0) return;
     }
 
@@ -186,7 +195,12 @@ export function mountJourneyZipper(
       if (!response.ok) throw new Error("Missing zipper frame");
       blobs.set(frame, await response.blob());
     } catch {
-      if (!signal.aborted) failed.add(frame);
+      // A dropped request gets two more tries; after that the nearest frame stands in for it.
+      const tries = (attempts.get(frame) ?? 0) + 1;
+      attempts.set(frame, tries);
+      if (signal.aborted) return;
+      if (tries >= 3) failed.add(frame);
+      else window.setTimeout(() => { if (!lifetime.signal.aborted) void download(frame, lifetime.signal, "auto").then(queueDecode); }, 700 * tries);
     } finally {
       downloading.delete(frame);
     }

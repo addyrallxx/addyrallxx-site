@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SITE } from "@/lib/content";
+import { INTRO, SITE } from "@/lib/content";
 import { runWarm } from "@/lib/warm";
 import { tour } from "./tour";
 import { startStitch, type StitchInit } from "./stitch";
@@ -43,13 +43,12 @@ async function nameMask(host: HTMLElement, w: number, h: number, dpr: number) {
   return { mask: x.getImageData(0, 0, c.width, c.height), x: (w - width / dpr) / 2, y: top, fontSize: size };
 }
 
-/** Resolves when the room has painted, when it has failed for good, or at once on pages without it. */
-function roomReady() {
+/** Resolves when the room has painted or failed for good. Pages and hash links that do not open on the room skip it. */
+function roomReady(signal: AbortSignal) {
   const room = document.querySelector(".room-scene");
-  if (!room || room.hasAttribute("data-ready") || room.hasAttribute("data-failed")) return Promise.resolve();
+  if (!room || location.hash || room.hasAttribute("data-ready") || room.hasAttribute("data-failed")) return Promise.resolve();
   return new Promise<void>(resolve => {
-    window.addEventListener("room:ready", () => resolve(), { once: true });
-    window.addEventListener("room:failed", () => resolve(), { once: true });
+    for (const name of ["room:ready", "room:failed"]) window.addEventListener(name, () => resolve(), { once: true, signal });
   });
 }
 const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
@@ -76,7 +75,10 @@ export function Intro() {
     window.addEventListener("wheel", block, { passive: false });
     window.addEventListener("touchmove", block, { passive: false });
     window.addEventListener("keydown", keys);
-    const release = () => { window.removeEventListener("wheel", block); window.removeEventListener("touchmove", block); window.removeEventListener("keydown", keys); };
+    // Keyboard and screen-reader users wait with everyone else instead of operating a page they cannot see.
+    const shell = document.querySelectorAll<HTMLElement>(".route-content, .skip-link");
+    shell.forEach(n => { n.inert = true; });
+    const release = () => { shell.forEach(n => { n.inert = false; }); window.removeEventListener("wheel", block); window.removeEventListener("touchmove", block); window.removeEventListener("keydown", keys); };
 
     /** Tell the rest of the site the page is visible, once. */
     const announce = () => { if (window.__introDone) return; window.__introDone = true; window.dispatchEvent(new Event("intro:done")); };
@@ -99,29 +101,42 @@ export function Intro() {
       requestAnimationFrame(() => el.setAttribute("data-live", ""));
     };
 
+    // One wall-clock limit for everything, counted from mount, so a background tab can never leave the cover up.
+    const deadline = performance.now() + CAP_MS;
+    const life = new AbortController();
+    const halt = () => cancelled || performance.now() > deadline;
+    /** Wait for work, but never past the deadline. Throws once this mount is gone, which ends the sequence. */
+    const until = async (work: Promise<unknown>) => {
+      await Promise.race([work, wait(Math.max(0, deadline - performance.now()))]);
+      if (cancelled) throw new Error("opening unmounted");
+    };
+    let hurry: () => void = () => {}, timer = 0;
+    const skipped = new Promise<void>(r => { hurry = r; });
+    const skip = (e: Event) => { if (!(e instanceof KeyboardEvent) || e.key === "Escape" || e.key === "Enter") hurry(); };
+    window.addEventListener("keydown", skip, { signal: life.signal });
+    el.addEventListener("pointerdown", skip, { signal: life.signal });
+
     const play = async () => {
       const drawing = draw().catch(stitched);
+      const room = roomReady(life.signal);
       // Two frames let the cloth appear before the heavy work starts.
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const cap = wait(CAP_MS);
-      const room = roomReady(), halt = () => cancelled;
-      await Promise.race([runWarm(), cap]);
+      await until(Promise.race([new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), wait(500)]));
+      await until(runWarm());
       performance.mark("intro:warm");
       ScrollTrigger.refresh();
       // The lower page is walked while the room is still building; the first screens, slowly, once the room is live.
-      if (!still) await Promise.race([tour(el, 1, 10.5, 0.24, halt).then(() => tour(el, 10.5, Infinity, 0.5, halt)), cap]);
+      if (!still) { await tour(el, 1, 10.5, 0.24, halt); await tour(el, 10.5, Infinity, 0.5, halt); }
       performance.mark("intro:toured");
-      await Promise.race([room, cap]);
+      await until(room);
       performance.mark("intro:room");
-      if (!still) await Promise.race([tour(el, 0, 1.7, 0.07, halt), cap]);
-      await drawing;
-      if (cancelled) return;
+      if (!still) await tour(el, 0, 1.7, 0.07, halt);
+      await until(drawing);
       // One final measure with everything in place. After this no trigger moves again.
       ScrollTrigger.refresh();
       window.__lenis?.resize();
       worker?.postMessage({ type: "finish" });
       piece?.finish();
-      await Promise.race([sewn, wait(HOME_S * 1000 + 3000)]);
+      await Promise.race([sewn, skipped, wait(HOME_S * 1000 + 3000)]);
       if (cancelled) return;
       root.dataset.intro = "exiting";
       window.dispatchEvent(new Event("intro:exit"));
@@ -129,23 +144,23 @@ export function Intro() {
       if (!still) host.animate([{ transform: "scale(1.32)" }], { duration: ms, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
       const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: "cubic-bezier(.45,0,.3,1)", fill: "forwards" });
       el.style.pointerEvents = "none";
-      window.setTimeout(announce, ms * 0.55);
-      await fade.finished.catch(() => {});
-      if (cancelled) return;
       release();
+      timer = window.setTimeout(announce, ms * 0.55);
+      await Promise.race([fade.finished.catch(() => {}), wait(ms + 400)]);
+      if (cancelled) return;
       announce();
       root.dataset.intro = "done";
       try { sessionStorage.setItem("intro-seen", "1"); } catch { /* storage can be unavailable */ }
       worker?.terminate();
       setMounted(false);
     };
-    void play();
+    void play().catch(() => { /* Unmounted while playing: the cleanup below has already released everything. */ });
 
-    return () => { cancelled = true; release(); worker?.terminate(); piece?.stop(); };
+    return () => { cancelled = true; life.abort(); clearTimeout(timer); release(); worker?.terminate(); piece?.stop(); };
   }, []);
 
   if (!mounted) return null;
-  return <div className="st-intro" ref={overlay} aria-hidden="true">
+  return <div className="st-intro" ref={overlay} role="status" aria-label={INTRO.label}>
     <noscript><style>{".st-intro{display:none}"}</style></noscript>
     <div className="st-stage" ref={stage} />
   </div>;
