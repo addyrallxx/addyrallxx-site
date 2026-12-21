@@ -1,10 +1,10 @@
 "use client";
 
 /*
- * AlongsideSchool section: four full-width editorial magazine scenes linking to
- * each project, with alternating layouts, varied image proportions (16:9, wide
- * factory, tall phone peak for Handled AI, overlapping layered studio shot),
- * compositor-only inset-to-full image reveals, two-speed parallax, and WordReveal.
+ * AlongsideSchool section: four tight-rhythm editorial magazine scenes linking
+ * to each project, with overlapping scroll motion, <= 12vh inter-scene gap,
+ * no hairline dividers, vertically centred text, and Handled AI as the 84vh
+ * phone peak overlapping its huge full-ink name with explanation beside it.
  * Rendered by app/page.tsx.
  */
 import { useEffect, useRef } from "react";
@@ -18,12 +18,12 @@ import "./alongside-school.css";
 
 const IMAGE_SIZES: Record<string, string> = {
   puzzled: "(max-width: 719px) 92vw, 56vw",
-  totaltex: "(max-width: 719px) 92vw, 62vw",
-  handled: "(max-width: 719px) 72vw, 28vw",
-  studio: "(max-width: 719px) 92vw, 54vw",
+  totaltex: "(max-width: 719px) 92vw, 58vw",
+  handled: "(max-width: 719px) 74vw, 30vw",
+  studio: "(max-width: 719px) 92vw, 56vw",
 };
 
-/** Renders the four Alongside school projects as staggered editorial scenes. */
+/** Renders the four Alongside school projects as overlapping editorial scenes. */
 export function AlongsideSchool() {
   const root = useRef<HTMLElement>(null);
 
@@ -37,83 +37,82 @@ export function AlongsideSchool() {
       media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         const scenes = Array.from(el.querySelectorAll<HTMLElement>(".aside-scene"));
-        const mobile = innerWidth < 720;
+        const mobile = window.innerWidth < 720;
 
         scenes.forEach(scene => {
           const copy = scene.querySelector<HTMLElement>(".aside-copy");
           const frame = scene.querySelector<HTMLElement>(".aside-media-frame");
           const photo = scene.querySelector<HTMLElement>(".aside-media-photo");
-          const backing = scene.querySelector<HTMLElement>(".aside-layer-back");
+          const peakName = scene.querySelector<HTMLElement>(".aside-name--peak");
 
-          // Image opens from a rounded inset to full scale as it enters.
+          // Symmetric entrance/exit motion so next scene enters while previous is still leaving.
           if (frame) {
             gsap.fromTo(
               frame,
-              { scale: mobile ? 0.92 : 0.88, y: mobile ? 14 : 26 },
+              { scale: mobile ? 0.94 : 0.91, y: mobile ? 14 : 24 },
               {
                 scale: 1,
-                y: mobile ? -6 : -14,
+                y: mobile ? -14 : -24,
                 ease: "none",
                 scrollTrigger: {
                   trigger: scene,
-                  start: "top 92%",
-                  end: "top 38%",
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 0.4,
+                },
+              },
+            );
+          }
+
+          // Subtle inner counter-scale keeps the image tactile without repainting.
+          if (photo) {
+            gsap.fromTo(
+              photo,
+              { scale: 1.08 },
+              {
+                scale: 1,
+                ease: "none",
+                scrollTrigger: {
+                  trigger: scene,
+                  start: "top 95%",
+                  end: "bottom 20%",
                   scrub: 0.45,
                 },
               },
             );
           }
 
-          // Subtle inner counter-scale keeps the reveal tactile without repainting.
-          if (photo) {
-            gsap.fromTo(
-              photo,
-              { scale: 1.09 },
-              {
-                scale: 1,
-                ease: "none",
-                scrollTrigger: {
-                  trigger: scene,
-                  start: "top 92%",
-                  end: "bottom 30%",
-                  scrub: 0.55,
-                },
-              },
-            );
-          }
-
-          // Copy travels at a slightly slower vertical pace than the media.
+          // Copy travels symmetrically around 0 at viewport centre so it stays vertically aligned.
           if (copy) {
             gsap.fromTo(
               copy,
-              { y: mobile ? 16 : 36 },
+              { y: mobile ? 10 : 18 },
               {
-                y: mobile ? -6 : -22,
+                y: mobile ? -10 : -18,
                 ease: "none",
                 scrollTrigger: {
                   trigger: scene,
-                  start: "top 94%",
-                  end: "bottom 25%",
-                  scrub: 0.5,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 0.4,
                 },
               },
             );
           }
 
-          // Offset backing plate on the studio scene drifts independently for depth.
-          if (backing) {
+          // Handled AI background name drifts slower than the phone in front of it.
+          if (peakName && !mobile) {
             gsap.fromTo(
-              backing,
-              { y: mobile ? 12 : 28, x: mobile ? -6 : -12 },
+              peakName,
+              { y: -18 },
               {
-                y: mobile ? -8 : -20,
-                x: 0,
+                y: 32,
                 ease: "none",
                 scrollTrigger: {
                   trigger: scene,
-                  start: "top 94%",
-                  end: "bottom 25%",
-                  scrub: 0.6,
+                  start: "top bottom",
+                  end: "bottom top",
+                  scrub: 0.4,
                 },
               },
             );
@@ -139,36 +138,45 @@ export function AlongsideSchool() {
         {SIDE.label}
       </h2>
       <div className="aside-stack">
-        {SIDE.items.map(item => (
-          <Link
-            key={item.id}
-            href={item.href}
-            className={`aside-scene aside-scene--${item.id}`}
-          >
-            <div className="aside-copy">
-              <h3 className="aside-name">{item.name}</h3>
-              <p className="aside-role">{item.role}</p>
-              <WordReveal as="p" text={item.line} className="t-body aside-line" />
-            </div>
-
-            <div className="aside-media">
-              {item.id === "studio" && (
-                <span className="aside-layer-back" aria-hidden="true" />
+        {SIDE.items.map(item => {
+          const isHandled = item.id === "handled";
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              data-scene={item.id}
+              className={`aside-scene alongside-scene aside-scene--${item.id}`}
+            >
+              {isHandled && (
+                <h3 className="aside-name alongside-name aside-name--peak">
+                  {item.name}
+                </h3>
               )}
-              <div className="aside-media-frame">
-                <div className="aside-media-photo">
-                  <Image
-                    src={item.image}
-                    alt={`${item.name}: ${item.role}`}
-                    fill
-                    quality={90}
-                    sizes={IMAGE_SIZES[item.id] ?? "(max-width: 719px) 92vw, 56vw"}
-                  />
+
+              <div className="aside-copy alongside-copy">
+                {!isHandled && (
+                  <h3 className="aside-name alongside-name">{item.name}</h3>
+                )}
+                <p className="aside-role">{item.role}</p>
+                <WordReveal as="p" text={item.line} className="aside-line" />
+              </div>
+
+              <div className="aside-media alongside-media">
+                <div className="aside-media-frame">
+                  <div className="aside-media-photo">
+                    <Image
+                      src={item.image}
+                      alt={`${item.name}: ${item.role}`}
+                      fill
+                      quality={90}
+                      sizes={IMAGE_SIZES[item.id] ?? "(max-width: 719px) 92vw, 56vw"}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

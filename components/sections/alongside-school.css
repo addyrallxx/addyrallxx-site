@@ -1,22 +1,25 @@
 /*
- * Editorial magazine scenes for AlongsideSchool: four distinct staggered layouts,
- * reserved aspect ratios, Handled AI emotional peak, and rounded inset reveals.
+ * Editorial magazine scenes for AlongsideSchool: tight <= 12vh inter-scene
+ * rhythm, no hairline dividers, vertically centred copy, large display names,
+ * and Handled AI as an 84svh phone peak overlapping its huge full-ink title.
  * Imported by components/sections/alongside-school.tsx.
  */
 @layer components {
   .alongside-section {
     position: relative;
     background: var(--bg);
-    padding-block: clamp(72px, 9vw, 136px);
-    scroll-margin-top: 96px;
+    padding-top: clamp(104px, 11svh, 136px);
+    padding-bottom: clamp(64px, 8svh, 108px);
+    scroll-margin-top: 104px;
   }
 
   .aside-stack {
-    max-width: 1440px;
+    width: 100%;
+    max-width: 1680px;
     margin-inline: auto;
     display: flex;
     flex-direction: column;
-    gap: clamp(88px, 11vw, 168px);
+    gap: clamp(32px, 8svh, 88px);
   }
 
   .aside-scene {
@@ -24,13 +27,12 @@
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
     column-gap: var(--gutter);
-    row-gap: clamp(24px, 3vw, 40px);
+    row-gap: clamp(20px, 2.5vw, 32px);
     align-items: center;
     color: var(--ink);
     text-decoration: none;
-    padding-top: clamp(32px, 4vw, 56px);
-    border-top: 1px solid var(--line);
     min-height: 44px;
+    scroll-margin-top: 104px;
   }
 
   .aside-scene:focus-visible {
@@ -43,7 +45,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: clamp(12px, 1.5vw, 20px);
+    gap: clamp(12px, 1.4vw, 18px);
     align-self: center;
   }
 
@@ -51,9 +53,9 @@
     font-family: var(--font-display), sans-serif;
     font-weight: 800;
     font-variation-settings: "wdth" 120;
-    font-size: clamp(40px, 5.2vw, 84px);
-    line-height: 0.92;
-    letter-spacing: -0.025em;
+    font-size: clamp(48px, 6.4vw, 112px);
+    line-height: 0.9;
+    letter-spacing: -0.03em;
     color: var(--ink);
     overflow-wrap: break-word;
     min-width: 0;
@@ -61,7 +63,7 @@
   }
 
   .aside-role {
-    font-size: clamp(16px, 1.35vw, 21px);
+    font-size: clamp(16px, 1.25vw, 20px);
     font-weight: 500;
     line-height: 1.35;
     color: var(--accent-ink);
@@ -69,9 +71,9 @@
 
   .aside-line {
     color: var(--ink-2);
-    font-size: clamp(16px, 1.2vw, 19px);
-    line-height: 1.55;
-    max-width: 44ch;
+    font-size: clamp(17px, 1.25vw, 20px);
+    line-height: 1.5;
+    max-width: 40ch;
   }
 
   .aside-media {
@@ -98,7 +100,7 @@
     object-fit: cover;
   }
 
-  /* Scene 1: Puzzled (16:9, copy left, media right). */
+  /* Scene 1: Puzzled (copy left, 16:9 media right). */
   .aside-scene--puzzled .aside-copy {
     grid-column: 1 / 6;
   }
@@ -111,14 +113,14 @@
     aspect-ratio: 16 / 9;
   }
 
-  /* Scene 2: TotalTex (wide factory photo, media left, copy right). */
+  /* Scene 2: TotalTex (wide 16:10 factory photo left, copy right). */
   .aside-scene--totaltex .aside-media {
-    grid-column: 1 / 9;
+    grid-column: 1 / 8;
     grid-row: 1;
   }
 
   .aside-scene--totaltex .aside-copy {
-    grid-column: 9 / 13;
+    grid-column: 8 / 13;
     grid-row: 1;
   }
 
@@ -126,45 +128,59 @@
     aspect-ratio: 16 / 10;
   }
 
-  /* Scene 3: Handled AI (emotional peak: extra room, taller display scale, tall phone). */
+  /* Scene 3: Handled AI peak (84svh phone slightly off axis overlapping huge full-ink title, copy beside). */
   .aside-scene--handled {
-    padding-block: clamp(56px, 8vw, 128px);
+    min-height: 86svh;
+    padding-block: clamp(12px, 1.5svh, 24px);
   }
 
-  .aside-scene--handled .aside-copy {
-    grid-column: 1 / 7;
-    gap: clamp(16px, 2vw, 26px);
-  }
-
-  .aside-scene--handled .aside-name {
-    font-size: clamp(50px, 7vw, 112px);
-    line-height: 0.88;
-  }
-
-  .aside-scene--handled .aside-line {
-    font-size: clamp(18px, 1.45vw, 22px);
-    max-width: 42ch;
+  .aside-scene--handled .aside-name--peak {
+    grid-column: 1 / 9;
+    grid-row: 1;
+    z-index: 1;
+    align-self: center;
+    font-size: clamp(84px, 11.8vw, 210px);
+    line-height: 0.86;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+    pointer-events: none;
   }
 
   .aside-scene--handled .aside-media {
-    grid-column: 8 / 13;
+    grid-column: 4 / 9;
+    grid-row: 1;
+    z-index: 2;
+    justify-self: center;
     display: flex;
     justify-content: center;
   }
 
   .aside-scene--handled .aside-media-frame {
-    width: min(100%, 340px);
+    height: 84svh;
+    width: auto;
     aspect-ratio: 9 / 19.5;
-    border-radius: 36px;
+    max-width: 100%;
+    border-radius: 38px;
     background: #242329;
     border: 6px solid #242329;
   }
 
-  /* Scene 4: The studio (overlapping layered shot, media left, copy right). */
+  .aside-scene--handled .aside-media-photo img {
+    object-position: top center;
+  }
+
+  .aside-scene--handled .aside-copy {
+    grid-column: 9 / 13;
+    grid-row: 1;
+    z-index: 3;
+    align-self: center;
+    gap: clamp(12px, 1.5vw, 20px);
+  }
+
+  /* Scene 4: The studio (clean aligned frame, no peeking dark backing layer). */
   .aside-scene--studio .aside-media {
     grid-column: 1 / 8;
     grid-row: 1;
-    padding: 0 0 28px 28px;
   }
 
   .aside-scene--studio .aside-copy {
@@ -174,52 +190,60 @@
 
   .aside-scene--studio .aside-media-frame {
     aspect-ratio: 16 / 10;
-    z-index: 1;
-  }
-
-  .aside-layer-back {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 82%;
-    height: 82%;
-    border-radius: 20px;
-    background: #2D2C33;
-    z-index: 0;
-    pointer-events: none;
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .aside-scene:hover .aside-name {
+    .aside-scene:not(.aside-scene--handled):hover .aside-name {
       color: var(--accent-ink);
       transform: translateX(8px);
     }
   }
 
   @media (max-width: 719px) {
+    .alongside-section {
+      padding-top: 96px;
+    }
+
     .aside-stack {
-      gap: 64px;
+      gap: 48px;
     }
 
     .aside-scene {
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 24px;
-      padding-top: 28px;
+      gap: 20px;
+    }
+
+    .aside-name {
+      font-size: clamp(38px, 11vw, 54px);
     }
 
     .aside-scene--handled {
-      padding-block: 40px 20px;
+      min-height: auto;
+      padding-block: 16px;
+      gap: 20px;
+    }
+
+    .aside-scene--handled .aside-name--peak {
+      font-size: clamp(44px, 12.5vw, 64px);
+      line-height: 0.9;
+      order: 1;
+    }
+
+    .aside-scene--handled .aside-media {
+      order: 0;
+      transform: none;
     }
 
     .aside-scene--handled .aside-media-frame {
-      width: min(100%, 272px);
+      height: auto;
+      width: min(74vw, 280px);
       border-radius: 30px;
     }
 
-    .aside-scene--studio .aside-media {
-      padding: 0 0 16px 16px;
+    .aside-scene--handled .aside-copy {
+      order: 2;
     }
 
     .aside-media {

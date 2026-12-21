@@ -4,7 +4,7 @@
  * Imported by components/ui/word-reveal.tsx.
  */
 @layer components {
-  .wr-block {
+  :where(.wr-block) {
     text-wrap: pretty;
   }
 

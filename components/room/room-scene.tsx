@@ -33,7 +33,6 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const [os, setOs] = useState(false);
   const [nb, setNb] = useState(false);
   const [nbFrom, setNbFrom] = useState<CoverRect | null>(null);
-  // The flipbook frame loads quietly once the opening is over, so it is ready before anyone reaches for it.
   const [nbMounted, setNbMounted] = useState(false);
   const [lights, setLights] = useState(false);
   const [rgb, setRgb] = useState<RgbState>(RGB_DEFAULT);
@@ -117,18 +116,16 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       schedule();
     }, { rootMargin: "50% 0px" });
     io.observe(el);
-    const cancelWarm = onWarm(() => Promise.all([loadRoomOS(), loadPcMenu()]));
-    let settle = 0;
-    const onDone = () => { settle = window.setTimeout(() => setNbMounted(true), 2500); };
+    // The desktop, lighting panel and flipbook all load behind the opening, never under a scroll.
+    const cancelWarm = onWarm(() => { setNbMounted(true); return Promise.all([loadRoomOS(), loadPcMenu()]); });
     const onFail = () => setFailed(true);
     window.addEventListener("room:failed", onFail);
     document.addEventListener("visibilitychange", schedule);
-    window.addEventListener("intro:done", onDone);
     return () => {
       disposed = true; clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
       document.removeEventListener("visibilitychange", schedule);
-      window.removeEventListener("intro:done", onDone); window.removeEventListener("room:failed", onFail);
-      cancelAnimationFrame(paint); clearTimeout(settle); cancelWarm();
+      window.removeEventListener("room:failed", onFail);
+      cancelAnimationFrame(paint); cancelWarm();
       trigger?.kill(); engine.current?.dispose(); engine.current = null;
     };
   }, [activate, goHome]);

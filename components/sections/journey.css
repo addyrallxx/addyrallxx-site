@@ -28,6 +28,12 @@
     display: block;
     width: 100%;
     height: 100%;
+    object-fit: cover;
+    visibility: hidden;
+  }
+
+  .journey-zipper[data-ready] canvas {
+    visibility: visible;
   }
 
   .journey-track {
@@ -35,10 +41,6 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-  }
-
-  .journey[data-track] .journey-zipper {
-    position: absolute;
   }
 
   .journey .journey-title {
@@ -86,12 +88,29 @@
     height: 100svh;
   }
 
+  /* Reserve the pin distance before hydration. The static stage still shows both titles. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .journey-runway {
+      min-height: calc(100svh + 140vw);
+    }
+
+    .journey:not([data-track]) .journey-place {
+      height: 50svh;
+    }
+  }
+
   @media (max-width: 719px) {
     .journey .journey-title {
       font-size: clamp(30px, 9.6vw, 48px);
     }
     .journey-place {
       padding: clamp(96px, 14svh, 128px) 4vw clamp(48px, 10svh, 88px);
+    }
+  }
+
+  @media (max-width: 719px) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .journey-runway {
+      min-height: calc(100svh + 115vw);
     }
   }
 

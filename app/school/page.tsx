@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: SCHOOL.label, description: SCHOOL.lea
 /** Media per chapter title. Chapters with no media get a plain frosted card. */
 function Media({ title }: { title: string }) {
   if (title === "Handled AI") return <div className="sc-media"><video className="sc-media-in" muted loop playsInline preload="none" poster="/work-media/handled-deck.webp" aria-label="Handled AI pitch deck" data-sc-video>
-    <source src="/work-media/handled-deck.webm" type="video/webm" /><source src="/work-media/handled-deck.mp4" type="video/mp4" /></video></div>;
+    <source src="/work-media/handled-deck.mp4" type="video/mp4" /></video></div>;
   if (title === "Class steward") return <div className="sc-media"><Image className="sc-media-in" src="/other/steward@2x.webp" width={1536} height={864} sizes="(min-width: 900px) 50vw, 100vw" alt="The class steward Discord bot" /></div>;
   return null;
 }

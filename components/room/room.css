@@ -36,7 +36,7 @@
   .room-back:hover, .room-card-close:hover, .room-card-link:hover, .notebook-close:hover { border-color: var(--room-copper); }
   .room-card-link { background: var(--room-copper); border-color: var(--room-copper); color: #1b1a1f; }
   .room-back { position: absolute; right: var(--gutter, 24px); bottom: 88px; z-index: 3; }
-  .room-card { position: absolute; left: var(--gutter, 24px); bottom: 88px; z-index: 3; width: min(400px, calc(100% - var(--gutter, 24px) * 2)); padding: 20px; border-radius: 14px; border: 1px solid rgba(190,207,212,.2); background: rgba(36,35,41,.9); backdrop-filter: blur(10px); animation: room-card-in 220ms ease-out both; }
+  .room-card { position: absolute; left: var(--gutter, 24px); bottom: 88px; z-index: 3; width: min(400px, calc(100% - var(--gutter, 24px) * 2)); padding: 20px; border-radius: 14px; border: 1px solid rgba(190,207,212,.2); background: rgba(36,35,41,.95); animation: room-card-in 220ms ease-out both; }
   /* E92 sits on the desk left, so open its card on the opposite (right) side to never cover the car. */
   .room-scene[data-focus="e92"] .room-card { left: auto; right: var(--gutter, 24px); }
   .room-card .t-label { color: rgba(190,207,212,.82); }

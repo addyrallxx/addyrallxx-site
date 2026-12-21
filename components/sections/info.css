@@ -1,55 +1,75 @@
 /*
- * Info section styles: Ash Form mist ground (#D9E3E4), display-size WordReveal
- * bio, rising 2028 numeral masked by counter-transform, and a pinned desktop
- * chapter sequence that degrades cleanly to vertical flow on phones and under
- * reduced motion.
+ * Info section styles: Ash Form mist ground (#D9E3E4), full-width opening
+ * statement bio, right-aligned oversized 2028 numeral overlapping the chapter
+ * stage top edge, and a sticky desktop chapter stage with 58% x 74svh media
+ * and transform vertical wipes.
  * Imported by components/sections/info.tsx.
  */
 @layer components {
   .info-section {
     background: #D9E3E4;
     color: var(--ink);
-    padding-block: clamp(88px, 10vw, 152px) clamp(72px, 8vw, 128px);
-    scroll-margin-top: 96px;
+    padding-top: clamp(112px, 11svh, 148px);
+    padding-bottom: clamp(72px, 8vw, 128px);
+    scroll-margin-top: 104px;
   }
 
   .info-container {
-    max-width: 1440px;
+    width: 100%;
+    max-width: 1680px;
     margin-inline: auto;
   }
 
   .info-bio-wrap {
-    max-width: 34ch;
+    width: 100%;
+    max-width: none;
   }
 
   .info-bio-display {
+    width: 100%;
+    max-width: none;
     font-family: var(--font-body), sans-serif;
-    font-size: clamp(26px, 3.2vw, 48px);
+    font-size: clamp(34px, 4vw, 68px);
     font-weight: 500;
-    line-height: 1.2;
+    line-height: 1.12;
     letter-spacing: -0.02em;
+    text-wrap: balance;
     color: var(--ink);
   }
 
   .info-year-band {
+    position: relative;
+    z-index: 2;
     display: flex;
-    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: clamp(28px, 4svh, 56px);
+    pointer-events: none;
+  }
+
+  .info-year-motion {
+    display: flex;
+    flex-direction: column;
     align-items: flex-end;
-    gap: clamp(16px, 3vw, 44px);
-    margin-top: clamp(56px, 8vw, 120px);
-    padding-bottom: clamp(48px, 7vw, 96px);
-    border-bottom: 1px solid var(--line);
+    text-align: right;
+  }
+
+  .info-year-label {
+    font-size: clamp(15px, 1.2vw, 19px);
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink-2);
+    margin-bottom: clamp(6px, 0.8vw, 12px);
   }
 
   .info-year-numeral {
     position: relative;
     display: inline-block;
     font-family: var(--font-display), sans-serif;
-    font-size: clamp(104px, 18vw, 280px);
+    font-size: clamp(180px, 26vw, 460px);
     font-weight: 800;
     font-variation-settings: "wdth" 120;
-    line-height: 0.84;
-    letter-spacing: -0.04em;
+    line-height: 0.82;
+    letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
   }
 
@@ -69,139 +89,178 @@
     color: var(--ink);
   }
 
-  .info-year-label {
-    font-size: clamp(16px, 1.3vw, 20px);
-    font-weight: 500;
-    line-height: 1.35;
-    color: var(--ink-2);
-    padding-bottom: clamp(6px, 1vw, 18px);
+  .info-chapters-track {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1680px;
+    margin-inline: auto;
   }
 
   .info-chapters-stage {
-    max-width: 1440px;
-    margin-inline: auto;
-    margin-top: clamp(48px, 6vw, 88px);
+    width: 100%;
   }
 
-  .info-chapters-grid {
+  .info-stage-inner {
+    width: 100%;
     display: flex;
     flex-direction: column;
-    gap: clamp(48px, 7vw, 88px);
+    gap: clamp(48px, 7vw, 80px);
   }
 
   .info-chapter {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--gutter);
-    row-gap: 20px;
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(16px, 2vw, 24px);
   }
 
-  .info-chapter-media {
-    grid-column: 1 / 7;
-    min-width: 0;
-  }
-
-  .info-chapter-frame {
+  .info-chapter-clip {
     position: relative;
     width: 100%;
-    aspect-ratio: 4 / 3;
-    border-radius: 18px;
+    aspect-ratio: 16 / 10;
+    border-radius: 16px;
     overflow: hidden;
+    background: transparent;
+  }
+
+  .info-chapter-slide {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .info-chapter-slide-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
     background: #BECFD4;
   }
 
-  .info-chapter-frame img {
+  .info-chapter-slide-inner img {
     object-fit: cover;
   }
 
   .info-chapter-copy {
-    grid-column: 8 / 13;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: clamp(12px, 1.4vw, 18px);
-  }
-
-  .info-chapter-label {
-    font-size: clamp(14px, 1.1vw, 16px);
-    font-weight: 500;
-    color: var(--ink-2);
+    gap: clamp(14px, 1.5vw, 22px);
   }
 
   .info-chapter-title {
     font-family: var(--font-display), sans-serif;
     font-weight: 800;
     font-variation-settings: "wdth" 115;
-    font-size: clamp(28px, 3.2vw, 48px);
+    font-size: clamp(36px, 4.4vw, 76px);
     line-height: 0.98;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     color: var(--ink);
     overflow-wrap: break-word;
+    text-wrap: balance;
     min-width: 0;
   }
 
   .info-chapter-body {
-    font-size: clamp(17px, 1.3vw, 20px);
-    line-height: 1.55;
+    font-size: 20px;
+    line-height: 1.5;
     color: var(--ink-2);
-    max-width: 40ch;
+    max-width: 38ch;
   }
 
-  /* Desktop pinned sequence: stack media on left and copy on right inside 100svh stage. */
+  /* Desktop sticky chapter stage: pre-reserved 465svh track (365svh travel = 4x65vh holds + 3x35vh wipes). */
   @media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
-    .info-chapters-stage {
-      min-height: 100svh;
-      display: flex;
-      align-items: center;
-      margin-top: 0;
+    /* Pull 2028 down so its lower ~12% overlaps the top edge of the chapter stage media. */
+    .info-year-band {
+      margin-bottom: calc(-40px - 13svh - 0.1em);
     }
 
-    .info-chapters-grid {
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      column-gap: var(--gutter);
+    .info-chapters-track {
+      height: 465svh;
+    }
+
+    .info-chapters-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      padding-top: 88px;
+      padding-bottom: 16px;
+      display: flex;
       align-items: center;
-      gap: 0 var(--gutter);
+    }
+
+    .info-stage-inner {
+      display: grid;
+      grid-template-columns: 58fr 42fr;
+      column-gap: clamp(28px, 3.6vw, 60px);
+      row-gap: 0;
+      align-items: center;
     }
 
     .info-chapter {
       display: contents;
     }
 
-    .info-chapter-media {
-      grid-column: 1 / 7;
+    .info-chapter-clip {
+      grid-column: 1;
       grid-row: 1;
+      width: 100%;
+      height: 74svh;
+      aspect-ratio: auto;
+      border-radius: 20px;
     }
 
     .info-chapter-copy {
-      grid-column: 8 / 13;
+      grid-column: 2;
       grid-row: 1;
+      align-self: center;
+    }
+  }
+
+  /* Reduced motion on desktop: clean static vertical chapters with full-size media. */
+  @media (min-width: 720px) and (prefers-reduced-motion: reduce) {
+    .info-year-band {
+      margin-bottom: 32px;
+    }
+
+    .info-chapter {
+      display: grid;
+      grid-template-columns: 58fr 42fr;
+      column-gap: clamp(28px, 3.6vw, 60px);
+      align-items: center;
+    }
+
+    .info-chapter-clip {
+      height: 60svh;
+      aspect-ratio: auto;
+      border-radius: 20px;
     }
   }
 
   @media (max-width: 719px) {
+    .info-section {
+      padding-top: 96px;
+    }
+
+    .info-bio-display {
+      font-size: clamp(28px, 7.6vw, 38px);
+      line-height: 1.15;
+    }
+
     .info-year-band {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 12px;
+      margin-top: 32px;
+      margin-bottom: -18px;
     }
 
     .info-year-numeral {
-      font-size: 28vw;
+      font-size: clamp(104px, 31vw, 160px);
     }
 
-    .info-chapter {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 18px;
+    .info-chapter-title {
+      font-size: clamp(30px, 8.5vw, 42px);
     }
 
-    .info-chapter-frame {
-      aspect-ratio: 16 / 10;
-      border-radius: 14px;
+    .info-chapter-body {
+      font-size: 18px;
     }
   }
 }

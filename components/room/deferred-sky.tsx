@@ -1,28 +1,12 @@
 "use client";
-// The document sky can wait while the opaque room covers the first viewport.
+// The document sky starts while the opening covers the page, so its WebGL set-up never lands inside a scroll.
 import { useEffect, useState } from "react";
 import type { ComponentType } from "react";
+import { onWarm } from "@/lib/warm";
 
-
-
-/** Start the shared sky after the room stops covering the viewport. */
+/** Load the shared sky during warm-up. */
 export function DeferredSky() {
   const [Sky, setSky] = useState<ComponentType | null>(null);
-  useEffect(() => {
-    let disposed = false;
-    const load = () => { void import("@/components/sky/sky").then(({ Sky }) => { if (!disposed) setSky(() => Sky); }).catch(() => {}); };
-    const room = document.querySelector(".room-scene");
-    if (!room) {
-      const frame = requestAnimationFrame(load);
-      return () => { disposed = true; cancelAnimationFrame(frame); };
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.intersectionRatio > .8) return;
-      observer.disconnect();
-      load();
-    }, { threshold: .8 });
-    observer.observe(room);
-    return () => { disposed = true; observer.disconnect(); };
-  }, []);
+  useEffect(() => onWarm(() => import("@/components/sky/sky").then(({ Sky }) => setSky(() => Sky))), []);
   return Sky ? <Sky /> : <div className="sky" aria-hidden="true" />;
 }

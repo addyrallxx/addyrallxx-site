@@ -78,7 +78,6 @@ const SCREEN_ASPECT: Record<string, number> = {
   screen_monitor: 0.794 / 0.34,
   screen_phone: 0.066 / 0.146,
   screen_tablet: 0.21 / 0.145,
-  screen_puzzled: 0.12 / 0.215,
 };
 type FanItem = { obj: THREE.Object3D; axis: "y" | "z" };
 type TagItem = { obj: THREE.Object3D; baseZ: number; phase: number };
@@ -258,6 +257,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     // Baked room materials opt out of tone mapping (toneMapped=false); props and LEDs use ACES.
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1;
+    renderer.localClippingEnabled = true;
     // Reading compile logs blocks the main thread on every program; development keeps them.
     renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     renderer.setClearColor(PAL.charcoal);
@@ -282,6 +282,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const pieces: Record<string, THREE.Object3D | undefined> = {};
   const rgbLight = createRgb();
   let shelfTop = 1.965, shelfLowerTop = 1.565, deskTop = 0.743;
+  const deskEdge = { x: -0.3, z: 0.75 };
   scene.add(lights, win.group);
   [shell, ...Object.values(pieces)].forEach(x => x && scene.add(x));
   progress(0.3);
@@ -513,7 +514,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       pcM.needsUpdate = true;
     }
     const loader = new THREE.TextureLoader();
-    const imgs: [string, string][] = [["screen_phone", "/work-media/handled-shot-1.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"], ["screen_puzzled", "/puzzled/poster.webp"]];
+    const imgs: [string, string][] = [["screen_phone", "/work-media/handled-shot-1.webp"], ["screen_tablet", "/fittrack/fittrack-home-v2.webp"]];
     await Promise.allSettled([
       ...imgs.map(async ([name, url]) => {
         const material = screenMats.get(name);
@@ -569,6 +570,14 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         });
       })(),
     ]);
+
+    // The jigsaw display carries its own art; its UVs follow the glTF convention, so the image is not flipped.
+    const face = pieces.puzzled?.getObjectByName("screen_puzzled") as THREE.Mesh | undefined;
+    if (face) {
+      const art = await loader.loadAsync("/puzzled/shelf.webp");
+      art.flipY = false; tuneTex(art, true);
+      face.material = new THREE.MeshBasicMaterial({ map: art, color: 0xd8d8d8, toneMapped: false });
+    }
 
     // Texture quality pass: anisotropy 8, mipmaps, and correct colour spaces on all visible mesh textures.
     scene.traverseVisible(n => {
@@ -750,7 +759,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     draw();
     raf = requestAnimationFrame(run);
   };
-  if (process.env.NODE_ENV !== "production") (window as unknown as { __room?: object }).__room = { scene, camera, THREE };
+  if (process.env.NODE_ENV !== "production" || location.search.includes("roomdebug")) (window as unknown as { __room?: object }).__room = { scene, camera, THREE };
   const live = !!renderer && !o.staticMode;
   const sync = () => { if (prepared && live && visible && !document.hidden && !raf && !disposed) { last = 0; seenAt = 0; raf = requestAnimationFrame(run); } };
   /** Static mode (and no-WebGL): draw one frame when something changed. */
@@ -920,6 +929,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (dk) {
         box.setFromObject(dk);
         deskTop = box.max.y;
+        deskEdge.x = box.min.x; deskEdge.z = box.max.z;
         // High-definition 2048x2048 walnut PBR desktop overlay; also covers stale baked prop shadow marks.
         const prevWalnut = scene.getObjectByName("walnut_desk_top") as THREE.Mesh | undefined;
         if (prevWalnut) { prevWalnut.removeFromParent(); disposeTree(prevWalnut); }
@@ -963,7 +973,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       }
 
       // Move Puzzled display to the left side of the lower shelf, clear of the TotalTex hang tags.
-      const puzzled = shell.getObjectByName("obj_puzzled");
+      const shellPuzzled = shell.getObjectByName("obj_puzzled");
+      if (shellPuzzled && pieces.puzzled) shellPuzzled.visible = false;
+      const puzzled = pieces.puzzled ?? shellPuzzled;
       if (puzzled) {
         puzzled.updateMatrixWorld(true);
         box.setFromObject(puzzled);
@@ -1216,8 +1228,18 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
             const lc = lbox.getCenter(new THREE.Vector3()), ls = lbox.getSize(new THREE.Vector3());
             const pL = new THREE.Vector3(lbox.min.x + ls.x * 0.18, lc.y, lc.z).applyMatrix4(n.matrixWorld);
             const pR = new THREE.Vector3(lbox.max.x - ls.x * 0.18, lc.y, lc.z).applyMatrix4(n.matrixWorld);
-            addHalo(pL, Math.max(sz.y * 2.6, 0.04));
-            addHalo(pR, Math.max(sz.y * 2.6, 0.04));
+            const mid = pL.clone().add(pR).multiplyScalar(0.5); // before addHalo, which moves both points into the car's space
+            addHalo(pL, Math.max(sz.y * 4.2, 0.07));
+            addHalo(pR, Math.max(sz.y * 4.2, 0.07));
+            // The lamps light the desk ahead of the car: one soft pool, laid flat, no extra light source.
+            const ahead = mid.clone().sub(box.setFromObject(e).getCenter(new THREE.Vector3())).setY(0).normalize();
+            const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.4), new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffe9cf, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+              // Light stops where the wood does.
+              clippingPlanes: [new THREE.Plane(new THREE.Vector3(1, 0, 0), -deskEdge.x), new THREE.Plane(new THREE.Vector3(0, 0, -1), deskEdge.z)] }));
+            beam.name = "headlight_pool"; beam.renderOrder = 2;
+            beam.rotation.order = "YXZ"; beam.rotation.set(-Math.PI / 2, Math.atan2(ahead.x, ahead.z), 0);
+            beam.position.set(mid.x + ahead.x * 0.1, deskTop + 0.0012, mid.z + ahead.z * 0.1);
+            scene.add(beam);
           } else {
             addHalo(c, Math.max(sz.x, sz.y, sz.z) * 0.9);
           }
@@ -1336,9 +1358,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   if (decodingRooms++ === 0 && MeshoptDecoder.supported) {
     try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
   }
-  const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar", "ipad"].filter(has);
-  // totaltex and shelfprops in /room/opt/ are Draco-compressed; load their uncompressed WebP GLBs from /room/.
-  const UNOPT_GLBS = new Set(["totaltex", "shelfprops"]);
+  const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar", "ipad", "puzzled"].filter(has);
+  // totaltex in /room/opt/ is Draco-compressed; load its uncompressed WebP GLB from /room/.
+  const UNOPT_GLBS = new Set(["totaltex"]);
   const glbUrl = (name: string) => UNOPT_GLBS.has(name) ? `/room/${name}.glb` : `/room/opt/${name}.glb`;
   const loads = names.map(name => fetch(glbUrl(name), { priority: o.lowPower ? "low" : "auto" })
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));

@@ -20,7 +20,7 @@ import "./intro.css";
 
 declare global { interface Window { __introDone?: boolean } }
 
-const HOME_S = 6.8; // seconds of stitching on the home page
+const HOME_S = 8.4; // seconds of stitching on the home page
 const PAGE_S = 3.6; // shorter on inner pages, which have no room to load
 const CAP_MS = 20000; // never hold a visitor longer than this
 const EXIT_MS = 1500;
@@ -104,9 +104,16 @@ export function Intro() {
       // Two frames let the cloth appear before the heavy work starts.
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const cap = wait(CAP_MS);
-      await Promise.race([Promise.all([roomReady(), runWarm()]), cap]);
+      const room = roomReady(), halt = () => cancelled;
+      await Promise.race([runWarm(), cap]);
+      performance.mark("intro:warm");
       ScrollTrigger.refresh();
-      if (!still && !cancelled) await Promise.race([tour(el, () => cancelled), cap]);
+      // The lower page is walked while the room is still building; the first screens, slowly, once the room is live.
+      if (!still) await Promise.race([tour(el, 1, 10.5, 0.24, halt).then(() => tour(el, 10.5, Infinity, 0.5, halt)), cap]);
+      performance.mark("intro:toured");
+      await Promise.race([room, cap]);
+      performance.mark("intro:room");
+      if (!still) await Promise.race([tour(el, 0, 1.7, 0.07, halt), cap]);
       await drawing;
       if (cancelled) return;
       // One final measure with everything in place. After this no trigger moves again.

@@ -17,7 +17,7 @@ export type WorkMedia = {
 
 export const WORK_MEDIA: Record<string, WorkMedia> = {
   puzzled: { kind: "video", mp4: "/puzzled/showcase.mp4", webm: "/puzzled/showcase.webm", poster: "/puzzled/poster.webp" },
-  handled: { kind: "video", mp4: "/work-media/handled-deck.mp4", webm: "/work-media/handled-deck.webm", poster: "/work-media/handled-deck.webp", phone: { mp4: "/work-media/handled-phone.mp4", webm: "/work-media/handled-phone.webm", poster: "/work-media/handled-phone.webp" } },
+  handled: { kind: "video", mp4: "/work-media/handled-deck.mp4", poster: "/work-media/handled-deck.webp", phone: { mp4: "/work-media/handled-phone.mp4", webm: "/work-media/handled-phone.webm", poster: "/work-media/handled-phone.webp" } },
   "totaltex-web": { kind: "video", mp4: "/work-media/totaltex-web-load.mp4", webm: "/work-media/totaltex-web-load.webm", poster: "/work-media/totaltex-web-load.webp" },
   "totaltex-ops": { kind: "slides", poster: "/totaltex-ops/ops-1.webp", slides: ["/totaltex-ops/ops-1.webp", "/totaltex-ops/ops-2.webp", "/totaltex-ops/ops-3.webp"] },
   sadman: { kind: "video", mp4: "/work-media/sadman-load.mp4", webm: "/work-media/sadman-load.webm", poster: "/work-media/sadman-load.webp" },
