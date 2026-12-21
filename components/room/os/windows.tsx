@@ -344,7 +344,8 @@ function ProjectTile({
   onOpenLink,
 }: ProjectTileProps) {
   const media = WORK_MEDIA[project.slug];
-  const posterSrc = media?.poster ?? project.images[0]?.src ?? "";
+  // The Handled deck opens on black, which reads as a missing image in a gallery, so its tile shows the title card.
+  const posterSrc = project.slug === "handled" ? "/work-media/handled-tile.webp" : media?.poster ?? project.images[0]?.src ?? "";
   const posterAlt = project.images[0]?.alt ?? project.name;
   const videoMp4 = media?.mp4 ?? media?.phone?.mp4;
   const videoWebm = media?.webm ?? media?.phone?.webm;

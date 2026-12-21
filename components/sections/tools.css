@@ -17,7 +17,6 @@
 
   /* Charcoal list card (#18 Ash Form): oversized 260% gradient layer drifts 60% of its width. */
   html .skills-list {
-    --row-wdth: 100;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -69,7 +68,6 @@
 
   .skill-ink {
     color: #F3F4F2;
-    font-variation-settings: "wdth" var(--row-wdth, 100);
     letter-spacing: -0.01em;
   }
 
@@ -114,15 +112,7 @@
     transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out;
   }
 
-  .skills-list[data-breathing="true"] .skill-ink {
-    transition: none;
-  }
-
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .skills-list[data-breathing="true"] .skill-ink:hover {
-      transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out;
-    }
-
     .skills-list .skill-ink:hover {
       font-variation-settings: "wdth" 125;
       letter-spacing: 0.02em;

@@ -101,44 +101,6 @@ export function Tools() {
       gsap.registerPlugin(ScrollTrigger);
       media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
-        let lastWidth = 100;
-        const widthTo = gsap.quickTo(panel, "--row-wdth", {
-          duration: 0.4,
-          ease: "power2.out",
-          onComplete: () => {
-            if (lastWidth === 100) delete panel.dataset.breathing;
-          },
-        });
-        const settle = gsap
-          .delayedCall(0.12, () => {
-            lastWidth = 100;
-            widthTo(100);
-          })
-          .pause();
-
-        ScrollTrigger.create({
-          trigger: panel,
-          start: "top bottom",
-          end: "bottom top",
-          onUpdate: self => {
-            if (!panelVisible || document.hidden) return;
-            const width = 100 + Math.min(Math.abs(self.getVelocity()) * 0.02, 18);
-            settle.restart(true);
-            if (Math.abs(width - lastWidth) < 0.2) return;
-            panel.dataset.breathing = "true";
-            lastWidth = width;
-            widthTo(width);
-          },
-          onLeave: () => {
-            lastWidth = 100;
-            widthTo(100);
-          },
-          onLeaveBack: () => {
-            lastWidth = 100;
-            widthTo(100);
-          },
-        });
-
         panel.querySelectorAll<HTMLElement>(".skill-group").forEach(group => {
           gsap.fromTo(
             group.querySelectorAll(".skill-ink"),
@@ -153,10 +115,6 @@ export function Tools() {
           );
         });
 
-        return () => {
-          settle.kill();
-          delete panel.dataset.breathing;
-        };
       }, panel);
 
       try {

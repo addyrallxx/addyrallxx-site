@@ -653,6 +653,12 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const d = Math.max(0.16, Math.min(0.34 * 0.97 / (2 * half), (0.794 * 0.97) / (2 * half * a)));
       return { fov: c.fov, target: c.target, pos: [c.target[0], c.target[1], c.target[2] + d] };
     }
+    if (phoneMode()) {
+      // Portrait framing: the lighting sheet covers the lower 58 percent, so the PC sits in the top third; the car is centred
+      // above its card.
+      if (id === "pc") return { fov: 40, target: [1.56, 0.56, 0.3], pos: [1.2, 1.02, 2.15] };
+      if (id === "e92") return { fov: 40, target: [0.1, 0.66, 0.36], pos: [-0.24, 1.06, 1.62] };
+    }
     return pulled(c, a >= 1.3 ? 1 : 1 + (1.3 - a) * 1.6);
   };
 
@@ -775,7 +781,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     }
     seenAt = now;
     const awake = isGliding || intro.dolly > 0 || now < activeUntil;
-    const budget = awake ? (refresh < 6.5 ? refresh * 2 : refresh) : 1000 / 30;
+    // A phone scrolling past gets the page first: the room keeps 30 fps and the scroll keeps everything else.
+    const passing = o.small && now < scrollBusyUntil;
+    const budget = awake && !passing ? (refresh < 6.5 ? refresh * 2 : refresh) : 1000 / 30;
     if (last && now - last < budget - refresh * 0.5) { raf = requestAnimationFrame(run); return; }
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
