@@ -69,7 +69,7 @@ function disposeMeshes(list: THREE.Object3D[]) {
 }
 
 /** Build the layers. Returns the group, a per-frame update, and an optional real-backdrop swap flag. */
-export function createWindowLayer(lowPower: boolean) {
+export function createWindowLayer(lowPower: boolean, small = false) {
   const group = new THREE.Group();
   group.name = "window_layers";
   const procedural: THREE.Object3D[] = [];
@@ -193,7 +193,7 @@ export function createWindowLayer(lowPower: boolean) {
         ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" })
         : null;
       const load = async (file: string, srgb: boolean) => {
-        const url = `${BACKDROP_DIR}/${file}`;
+        const url = `${BACKDROP_DIR}/${small ? file.replace(".webp", "-sm.webp") : file}`;
         const bitmap = await bitmaps?.loadAsync(url);
         const t = bitmap ? new THREE.Texture(bitmap) : await loader.loadAsync(url);
         if (bitmap) {

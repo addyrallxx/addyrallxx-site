@@ -21,6 +21,7 @@ import "./intro.css";
 declare global { interface Window { __introDone?: boolean } }
 
 const HOME_S = 8.4; // seconds of stitching on the home page
+const PHONE_S = 7.2; // the name is shorter to sew on a phone
 const PAGE_S = 3.6; // shorter on inner pages, which have no room to load
 const CAP_MS = 20000; // never hold a visitor longer than this
 const EXIT_MS = 1500;
@@ -90,7 +91,7 @@ export function Intro() {
       // Canvases are created here, not in JSX: control can be handed to a worker only once per element.
       const [base, top] = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); return c; });
       host.replaceChildren(base, top);
-      const init: StitchInit = { ...name, w, h, dpr, duration: document.querySelector(".room-scene") ? HOME_S : PAGE_S, still };
+      const init: StitchInit = { ...name, w, h, dpr, duration: document.querySelector(".room-scene") ? (w < 720 ? PHONE_S : HOME_S) : PAGE_S, still };
       if (typeof base.transferControlToOffscreen === "function" && typeof Worker === "function") {
         worker = new Worker(new URL("./stitch-worker.ts", import.meta.url), { type: "module" });
         worker.onmessage = stitched;
@@ -124,10 +125,15 @@ export function Intro() {
       await until(runWarm());
       performance.mark("intro:warm");
       ScrollTrigger.refresh();
-      // Work is walked slowly enough for its clips to really play once: the first video under a moving window is the most
-      // expensive thing on the page to draw for the first time.
       // The lower page is walked while the room is still building; the first screens, slowly, once the room is live.
-      if (!still) { await tour(el, 1, 10.5, 0.24, halt, 110); await tour(el, 10.5, Infinity, 0.5, halt); }
+      // The first Work handover plays two clips under a moving window, the most expensive first paint on the page, so it
+      // gets time in both directions. Phones have no pinned Work stage and take the whole page in large steps.
+      if (!still && innerWidth < 768) await tour(el, 1, Infinity, 0.8, halt);
+      else if (!still) {
+        await tour(el, 1, 3.4, 0.24, halt, 110, true);
+        await tour(el, 3.4, 10.5, 0.36, halt);
+        await tour(el, 10.5, Infinity, 0.55, halt);
+      }
       performance.mark("intro:toured");
       await until(room);
       performance.mark("intro:room");

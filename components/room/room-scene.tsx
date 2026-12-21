@@ -78,7 +78,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     small.addEventListener("change", syncPhone);
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    const lowPower = small.matches || saveData || (memory ?? 4) < 4 || navigator.hardwareConcurrency < 4;
+    const lowPower = saveData || (memory ?? 4) < 4 || navigator.hardwareConcurrency < 4;
     const staticMode = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const launch = () => {
       if (disposed || launched || !visible || document.hidden) return;
@@ -86,7 +86,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       performance.mark("room:import");
       void Promise.all([import("./room-engine"), import("gsap/ScrollTrigger"), import("gsap")]).then(async ([m, { ScrollTrigger }, { gsap }]) => {
         if (disposed) return;
-        const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower,
+        const eng = await m.createRoomEngine({ canvas: cv, hotspots: btns.current, staticMode, lowPower, small: small.matches,
           isVisible: () => visible && !disposed, onPick: id => activate(id), onHome: goHome, signal: life.signal, onLost: () => setEpoch(n => n + 1) });
         if (disposed) { eng.dispose(); return; }
         engine.current = eng;

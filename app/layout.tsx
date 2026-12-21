@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   openGraph: { title: SITE.name, description: SITE.description, type: "website", locale: "en_CA" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#242329" };
 
 /** Renders the shared chrome and initializes near-viewport loading. */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

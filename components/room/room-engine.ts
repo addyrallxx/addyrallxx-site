@@ -22,6 +22,8 @@ export type EngineOpts = {
   /** One still frame unless the user interacts (reduced motion). */
   staticMode: boolean;
   lowPower: boolean;
+  /** Phone-sized screen: same room, textures sized for it. */
+  small: boolean;
   isVisible: () => boolean;
   onPick: (id: RoomHotspotId) => void;
   onHome?: () => void;
@@ -242,11 +244,18 @@ function setScreenImage(mat: THREE.MeshBasicMaterial, t: THREE.Texture) {
 /** Create the engine. Never throws: without WebGL it still projects hotspots over a flat ground. */
 export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   // Break setup into tasks, yielding a paint between stages on a visible tab.
-  const yieldFrame = () => new Promise<void>((resolve, reject) => {
-    if (o.signal.aborted) { reject(new Error("room unmounted")); return; }
-    if (document.hidden) window.setTimeout(resolve, 0);
-    else requestAnimationFrame(() => window.setTimeout(resolve, 0));
-  });
+  // The opening draws in a worker, so this thread may work in 28 ms slices instead of giving up a frame per step.
+  let worked = performance.now();
+  const yieldFrame = async () => {
+    if (o.signal.aborted) throw new Error("room unmounted");
+    if (performance.now() - worked < 28) return;
+    await new Promise<void>(resolve => {
+      if (document.hidden) window.setTimeout(resolve, 0);
+      else requestAnimationFrame(() => window.setTimeout(resolve, 0));
+    });
+    worked = performance.now();
+    if (o.signal.aborted) throw new Error("room unmounted");
+  };
   performance.mark("room:engine-start");
   progress(0.05);
   const host = o.canvas.parentElement!;
@@ -286,7 +295,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const has = (n: string) => avail.includes(n);
   await yieldFrame();
   const lights = buildLights();
-  const win = createWindowLayer(o.lowPower);
+  const win = createWindowLayer(o.lowPower, o.small);
   await yieldFrame();
   let shell: THREE.Object3D | null = has("room") ? null : buildShell();
   // Nothing stands in for a missing model: the loader stays up until the real room is ready.
@@ -356,7 +365,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Monitor screen: OLED Claude Code style chat box + blinking caret + cycling prompt + macOS dock wave.
   const mc = document.createElement("canvas");
-  mc.width = o.lowPower ? 1280 : 2560; mc.height = o.lowPower ? 540 : 1080;
+  mc.width = o.lowPower || o.small ? 1280 : 2560; mc.height = mc.width === 1280 ? 540 : 1080;
   const bodyFont = getComputedStyle(document.body).fontFamily || "sans-serif";
   const monSx = mc.width / 1024, monSy = mc.height / 430;
   const mx = mc.getContext("2d")!;
@@ -619,6 +628,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Camera rig.
   const phoneMode = () => W < 720;
+  let dprCap = 2; // only ever lowered, and only on a phone that cannot hold its frame rate
   let W = 1, H = 1;
   let frame: "phone" | "phoneRight" = "phone";
   let focusId: RoomHotspotId | null = null;
@@ -728,7 +738,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
-    const dpr = Math.min(window.devicePixelRatio || 1, o.lowPower || W < 720 ? 1 : 1.5);
+    // Phones pack more pixels per inch, so 2x there costs the same as 1x on a laptop and is what makes it sharp.
+    const dpr = Math.min(window.devicePixelRatio || 1, o.lowPower ? 1 : o.small ? 2 : 1.5, dprCap);
     if (renderer && (W !== bufferW || H !== bufferH || dpr !== bufferDpr)) {
       renderer.setDrawingBufferSize(W, H, dpr);
       bufferW = W; bufferH = H; bufferDpr = dpr;
@@ -740,7 +751,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
 
   // Render loop (live) or single frames (static).
   let raf = 0, last = 0, started = false, disposed = false, pending = 0, dirty = true, prepared = false;
-  let refresh = 1000 / 60, seenAt = 0, activeUntil = 0;
+  let refresh = 1000 / 60, seenAt = 0, activeUntil = 0, slow = 0;
   /** Something the visitor did: draw at full rate for a while. */
   const stir = (ms = 1600) => { activeUntil = Math.max(activeUntil, performance.now() + ms); };
   const draw = () => {
@@ -757,6 +768,11 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     // Full display rate (every other frame on very fast panels) while anything responds to the visitor, 30 fps when
     // the room is only breathing. This is what keeps the GPU quiet with the page left open.
     if (seenAt) refresh += (Math.min(40, now - seenAt) - refresh) * 0.05;
+    if (o.small && seenAt && now < activeUntil) {
+      // A phone that stays under about 40 fps for a second and a half of real interaction gets fewer pixels, not less room.
+      slow = Math.max(0, slow + (now - seenAt > 25 ? now - seenAt : -(now - seenAt)));
+      if (slow > 1500 && dprCap > 1) { dprCap = Math.max(1, dprCap - 0.5); slow = 0; resize(); }
+    }
     seenAt = now;
     const awake = isGliding || intro.dolly > 0 || now < activeUntil;
     const budget = awake ? (refresh < 6.5 ? refresh * 2 : refresh) : 1000 / 30;
@@ -976,9 +992,9 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
         const dCx = (box.min.x + box.max.x) / 2, dCz = (box.min.z + box.max.z) / 2;
         const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
         const wLoader = new THREE.TextureLoader();
-        const wAlbedo = wLoader.load("/room/walnut-albedo-2048.webp", () => invalidate());
-        const wNormal = wLoader.load("/room/walnut-normal-2048.webp", () => invalidate());
-        const wRough = wLoader.load("/room/walnut-rough-2048.webp", () => invalidate());
+        const wAlbedo = wLoader.load(`/room/walnut-albedo-${o.small ? 1024 : 2048}.webp`, () => invalidate());
+        const wNormal = wLoader.load(`/room/walnut-normal-${o.small ? 1024 : 2048}.webp`, () => invalidate());
+        const wRough = wLoader.load(`/room/walnut-rough-${o.small ? 1024 : 2048}.webp`, () => invalidate());
         wAlbedo.colorSpace = THREE.SRGBColorSpace;
         wNormal.colorSpace = THREE.NoColorSpace;
         wRough.colorSpace = THREE.NoColorSpace;
@@ -1440,13 +1456,14 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     });
     // Prepare small shader groups against the final lights, then upload textures separately.
     const batch = new THREE.Group();
+    // Submitted together so the driver compiles them side by side; textures upload meanwhile.
+    const compiling: Promise<unknown>[] = [];
     for (let i = 0; i < meshes.length; i += 8) {
       await yieldFrame();
       batch.children = meshes.slice(i, i + 8);
       const start = performance.now();
-      const ready = renderer.compileAsync(batch, camera, scene);
+      compiling.push(renderer.compileAsync(batch, camera, scene));
       performance.measure("room:shader-submit", { start });
-      await ready;
     }
     const textures = new Set(meshes.flatMap(object => {
       const material = (object as THREE.Mesh).material;
@@ -1492,6 +1509,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       performance.measure("room:texture-upload", { start });
     }
 
+    await Promise.all(compiling);
     // Small hidden draws upload geometry and exercise the compiled programs before
     // presenting the complete frame. Lights stay on their original camera layers.
     const masks = meshes.map(mesh => mesh.layers.mask);
