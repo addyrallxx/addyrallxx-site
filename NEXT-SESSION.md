@@ -18,7 +18,8 @@ Cleanup: 626 unused tracked files removed (all in git history). Raw models, the 
 
 Open:
 1. Held by a machine guard, needs Adnan to run: `Remove-Item -Recurse -Force assets-src/blender/zv3, scratch-preview` (old red zipper frames, 443 MB, and scratch files).
-2. Phone download is 3 MB over budget, desktop 2 MB. The room models (6.25 MB) are the next target.
+2. On production (compressed) the opening downloads 21.6 MB on desktop and 9 to 10 MB on a phone, so both sit at their budgets. The room models (about 6 MB) are the next target.
+6. One of 14 live phone openings hit the 20 s limit (the first after a deploy) and showed the still. 13 took about 10.4 s. Not reproduced, cause unknown: a cold CDN cache is the first suspect.
 3. Physical iPhone, Safari and a real Android are untested. Everything here is Chrome with touch emulation.
 4. Lighthouse not re-run.
 5. E92 donor model licences still to confirm.
