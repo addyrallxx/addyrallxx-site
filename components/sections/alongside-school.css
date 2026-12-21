@@ -128,38 +128,46 @@
     aspect-ratio: 16 / 10;
   }
 
-  /* Scene 3: Handled AI peak (84svh phone slightly off axis overlapping huge full-ink title, copy beside). */
+  /* Scene 3: Handled AI peak (single-line name left-to-centre, 40ch copy underneath, 84svh phone to the right). */
   .aside-scene--handled {
     min-height: 86svh;
     padding-block: clamp(12px, 1.5svh, 24px);
   }
 
-  .aside-scene--handled .aside-name--peak {
+  .aside-scene--handled .aside-copy {
     grid-column: 1 / 9;
     grid-row: 1;
-    z-index: 1;
+    z-index: 2;
     align-self: center;
-    font-size: clamp(84px, 11.8vw, 210px);
-    line-height: 0.86;
-    letter-spacing: -0.04em;
+    gap: clamp(14px, 1.6vw, 22px);
+  }
+
+  .aside-scene--handled .aside-name--peak {
+    font-size: clamp(56px, 7vw, 120px);
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
     color: var(--ink);
-    pointer-events: none;
+  }
+
+  .aside-scene--handled .aside-role,
+  .aside-scene--handled .aside-line {
+    max-width: 40ch;
   }
 
   .aside-scene--handled .aside-media {
-    grid-column: 4 / 9;
+    grid-column: 9 / 13;
     grid-row: 1;
-    z-index: 2;
-    justify-self: center;
+    z-index: 1;
+    width: 100%;
     display: flex;
     justify-content: center;
   }
 
   .aside-scene--handled .aside-media-frame {
-    height: 84svh;
-    width: auto;
+    width: min(100%, calc(84svh * 9 / 19.5));
+    height: auto;
     aspect-ratio: 9 / 19.5;
-    max-width: 100%;
     border-radius: 38px;
     background: #242329;
     border: 6px solid #242329;
@@ -167,14 +175,6 @@
 
   .aside-scene--handled .aside-media-photo img {
     object-position: top center;
-  }
-
-  .aside-scene--handled .aside-copy {
-    grid-column: 9 / 13;
-    grid-row: 1;
-    z-index: 3;
-    align-self: center;
-    gap: clamp(12px, 1.5vw, 20px);
   }
 
   /* Scene 4: The studio (clean aligned frame, no peeking dark backing layer). */
@@ -226,13 +226,13 @@
     }
 
     .aside-scene--handled .aside-name--peak {
-      font-size: clamp(44px, 12.5vw, 64px);
-      line-height: 0.9;
-      order: 1;
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 0.92;
+      white-space: nowrap;
     }
 
     .aside-scene--handled .aside-media {
-      order: 0;
+      order: -1;
       transform: none;
     }
 
@@ -243,7 +243,7 @@
     }
 
     .aside-scene--handled .aside-copy {
-      order: 2;
+      order: 1;
     }
 
     .aside-media {

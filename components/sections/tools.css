@@ -167,6 +167,20 @@
     background: #D9E3E4;
   }
 
+  /* Align sphere card and skills card bottoms on the same line at desktop widths (including 1440px). */
+  @media (min-width: 720px) {
+    .tools .tools-grid {
+      align-items: stretch;
+    }
+
+    .tools .sphere-column {
+      align-self: stretch;
+      justify-content: center;
+      position: relative;
+      top: auto;
+    }
+  }
+
   .tools .sphere-column::before {
     content: "";
     position: absolute;
@@ -201,6 +215,11 @@
   }
 
   @media (max-width: 719px) {
+    /* Add 24px extra top padding on phones so the sphere card clears the floating nav. */
+    html .tools.home-section {
+      padding-top: calc(var(--u) * 4 + 24px);
+    }
+
     .tools .sphere-column {
       position: relative;
       top: auto;

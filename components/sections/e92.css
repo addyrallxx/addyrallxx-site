@@ -8,11 +8,14 @@
   .e92 .car-photo.car-photo { position: relative; z-index: 0; width: 100%; height: 100svh; overflow: hidden; }
   .car-slide { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: var(--bg); }
   .car-slide-profile { z-index: 1; }
-  .car-slide-inner { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 55%; }
-  .car-picture, .car-slide-inner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; }
+  .car-slide-inner { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 60%; }
+  /* Shift crop downward so no sky strip or background cars appear above the floating nav. */
+  .car-picture { display: block; width: 100%; height: 124%; transform: translateY(-15%); }
+  .car-slide-inner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; }
   .e92-stripe { position: absolute; inset: 0 0 auto; z-index: 7; transform-origin: left; }
-  .car-photo::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; z-index: 6; height: 28%; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 55%, transparent)); pointer-events: none; }
-  .car-caption { padding: 10px 20px; background: #0B0B10; position: absolute; z-index: 8; bottom: var(--u); left: var(--gutter); }
+  /* Lower 45 percent scrim replaces the hard black box behind THE E92. */
+  .car-photo::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; z-index: 6; height: 45%; background: linear-gradient(to top, rgb(20 20 24 / .78) 0%, transparent 100%); pointer-events: none; }
+  .car-caption { padding: 0; background: transparent; color: #F3F0E8; position: absolute; z-index: 8; bottom: var(--u); left: var(--gutter); }
   .car-caption .t-label { margin-bottom: 12px; }
   .car-details { position: relative; z-index: 9; padding: calc(var(--u) * 1.25) var(--gutter); background: color-mix(in srgb, var(--bg) 55%, transparent); border-top: 1px solid var(--line); }
   .car-intro { grid-column: 1 / 6; }

@@ -16,12 +16,22 @@
   /* Paper grain 3 percent over the whole card. */
   .fan-link::after { content: ""; position: absolute; inset: 0; background: url('/textures/paper-grain-01.webp') repeat; opacity: .03; pointer-events: none; }
   .fan-meta { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 16px 16px; background: linear-gradient(to top, rgb(36 35 41 / .96) 0, rgb(36 35 41 / .82) 34%, rgb(36 35 41 / .35) 54%, transparent 72%); }
-  .fan-text { display: flex; flex-direction: column; gap: 4px; }
-  .fan-text strong { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
-  .fan-text span { color: #BECFD4; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  /* At rest show only image and name; reveal the line over 240ms when opened (hover, focus, or tap). */
+  .fan-text { position: relative; display: flex; flex-direction: column; gap: 4px; }
+  .fan-text strong { font-size: 18px; font-weight: 600; letter-spacing: -.01em; transition: transform 240ms var(--ease-out); }
+  .fan-text span { position: absolute; left: 0; right: 0; bottom: 0; color: #BECFD4; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out); }
   .fan-link:focus-visible { outline: 2px solid #DF855D; outline-offset: 3px; }
-  @media (hover: hover) { .fan-link:hover { translate: 0 -18px; } }
+  @media (hover: hover) and (pointer: fine) {
+    .fan-card:hover { z-index: 5; }
+    .fan-link:hover { translate: 0 -18px; }
+    .fan-link:hover .fan-text strong { transform: translateY(-58px); }
+    .fan-link:hover .fan-text span { opacity: 1; transform: translateY(0); }
+  }
   .fan-link:focus-visible { translate: 0 -18px; }
+  .fan-link:focus-visible .fan-text strong { transform: translateY(-58px); }
+  .fan-link:focus-visible .fan-text span { opacity: 1; transform: translateY(0); }
+  .fan-card[data-front="true"] .fan-text strong { transform: translateY(-58px); }
+  .fan-card[data-front="true"] .fan-text span { opacity: 1; transform: translateY(0); }
   @media (min-width: 720px) and (max-width: 1599px) { .fan-composition { --k: .78; } .other-band { gap: 8px; } }
   @media (min-width: 720px) and (max-width: 1099px) { .fan-composition { --k: .6; } }
   @media (max-width: 719px) {
@@ -35,9 +45,10 @@
     .fan-card:nth-child(3) { --x: 72px; --y: 14px; --r0: 2; --r1: 10; }
     .fan-card[data-front="true"] { z-index: 5; }
     .fan-card[data-front="true"] .fan-link { translate: 0 -18px; }
+    .fan-card[data-front="true"] .fan-text strong { transform: translateY(-54px); }
     .fan-text strong { font-size: 16px; overflow-wrap: anywhere; }
-    .fan-text span { font-size: 13px; -webkit-line-clamp: 3; }
+    .fan-text span { font-size: 12px; line-height: 1.3; -webkit-line-clamp: 3; }
     .fan-meta { padding: 10px 11px 12px; }
   }
-  @media (prefers-reduced-motion: reduce) { .fan-link { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .fan-link, .fan-text strong, .fan-text span { transition: none; } }
 }

@@ -12,10 +12,8 @@ export default function SlideDeck({ slides, label, active, reduced }: { slides: 
   const count = slides.length;
 
   useEffect(() => {
-    if (!active || reduced || count <= 1) {
-      setIdx(0);
-      return;
-    }
+    // Leaving resets through the cleanup below, and currentIdx already reads 0 while inactive.
+    if (!active || reduced || count <= 1) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setIdx(prev => (prev + 1) % count);
     }, 3200);

@@ -21,7 +21,7 @@ export const WORK_MEDIA: Record<string, WorkMedia> = {
   "totaltex-web": { kind: "video", mp4: "/work-media/totaltex-web-load.mp4", webm: "/work-media/totaltex-web-load.webm", poster: "/work-media/totaltex-web-load.webp" },
   "totaltex-ops": { kind: "slides", poster: "/totaltex-ops/ops-1.webp", slides: ["/totaltex-ops/ops-1.webp", "/totaltex-ops/ops-2.webp", "/totaltex-ops/ops-3.webp"] },
   sadman: { kind: "video", mp4: "/work-media/sadman-load.mp4", webm: "/work-media/sadman-load.webm", poster: "/work-media/sadman-load.webp" },
-  // TODO(media): Meridian needs a sanitised demo capture; poster until then.
-  meridian: { kind: "video", poster: "/studio/composite.webp" },
+  // Recorded from the room's own desktop with fictional demo content (assets-src/capture/capture-meridian.mjs).
+  meridian: { kind: "video", mp4: "/work-media/meridian.mp4", poster: "/work-media/meridian.webp" },
   fittrack: { kind: "video", poster: "/work-media/fittrack-shot-1.webp", phone: { mp4: "/work-media/fittrack-device.mp4", webm: "/work-media/fittrack-device.webm", poster: "/work-media/fittrack-device.webp" } },
 };

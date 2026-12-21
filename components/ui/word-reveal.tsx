@@ -3,8 +3,8 @@
 /*
  * Scroll-scrubbed word-by-word opacity reveal.
  * Splits text into word spans once, keeps a single unsplit screen-reader copy,
- * and scrubs word opacity from 18 percent to full ink as the block crosses
- * 85 to 45 percent of the viewport.
+ * and scrubs word opacity from 34 percent to full ink as the block crosses
+ * 90 to 58 percent of the viewport.
  * Called by: alongside-school.tsx, info.tsx, taste.tsx, method.tsx.
  */
 import { useEffect, useMemo, useRef } from "react";
@@ -47,15 +47,15 @@ export function WordReveal({ as = "p", text, className, manual = false }: WordRe
         // One ScrollTrigger + one staggered tween per block; compositor-only opacity.
         gsap.fromTo(
           spans,
-          { opacity: 0.18 },
+          { opacity: 0.34 },
           {
             opacity: 1,
             ease: "none",
             stagger: 0.04,
             scrollTrigger: {
               trigger: el,
-              start: "top 85%",
-              end: "bottom 45%",
+              start: "top 90%",
+              end: "top 58%",
               scrub: 0.25,
             },
           },

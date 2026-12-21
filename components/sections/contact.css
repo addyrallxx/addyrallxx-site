@@ -59,7 +59,19 @@
     background: linear-gradient(160deg, #2D2C33, #242329 70%);
   }
 
+  /* Keep the footer clock colon clearly legible at 90 percent opacity. */
+  .contact .rich-footer .clock-colon {
+    opacity: 0.9;
+    animation: none;
+  }
+
   @media (max-width: 719px) {
+    /* Halve the phone glyph-pit stage height so tiles do not sit beneath ~250px of empty space. */
+    html .contact .glyph-pit {
+      height: 150px;
+      margin-top: 16px;
+    }
+
     .contact .contact-width {
       font-size: 11vw;
       white-space: nowrap;

@@ -3,8 +3,9 @@
 /*
  * AlongsideSchool section: four tight-rhythm editorial magazine scenes linking
  * to each project, with overlapping scroll motion, <= 12vh inter-scene gap,
- * no hairline dividers, vertically centred text, and Handled AI as the 84vh
- * phone peak overlapping its huge full-ink name with explanation beside it.
+ * no hairline dividers, vertically centred text, and Handled AI as the 84svh
+ * peak scene with full-width single-line name, 40ch copy underneath, and the
+ * phone positioned cleanly to the right over empty space.
  * Rendered by app/page.tsx.
  */
 import { useEffect, useRef } from "react";
@@ -43,7 +44,6 @@ export function AlongsideSchool() {
           const copy = scene.querySelector<HTMLElement>(".aside-copy");
           const frame = scene.querySelector<HTMLElement>(".aside-media-frame");
           const photo = scene.querySelector<HTMLElement>(".aside-media-photo");
-          const peakName = scene.querySelector<HTMLElement>(".aside-name--peak");
 
           // Symmetric entrance/exit motion so next scene enters while previous is still leaving.
           if (frame) {
@@ -99,24 +99,6 @@ export function AlongsideSchool() {
               },
             );
           }
-
-          // Handled AI background name drifts slower than the phone in front of it.
-          if (peakName && !mobile) {
-            gsap.fromTo(
-              peakName,
-              { y: -18 },
-              {
-                y: 32,
-                ease: "none",
-                scrollTrigger: {
-                  trigger: scene,
-                  start: "top bottom",
-                  end: "bottom top",
-                  scrub: 0.4,
-                },
-              },
-            );
-          }
         });
       });
     });
@@ -147,16 +129,10 @@ export function AlongsideSchool() {
               data-scene={item.id}
               className={`aside-scene alongside-scene aside-scene--${item.id}`}
             >
-              {isHandled && (
-                <h3 className="aside-name alongside-name aside-name--peak">
+              <div className="aside-copy alongside-copy">
+                <h3 className={`aside-name alongside-name${isHandled ? " aside-name--peak" : ""}`}>
                   {item.name}
                 </h3>
-              )}
-
-              <div className="aside-copy alongside-copy">
-                {!isHandled && (
-                  <h3 className="aside-name alongside-name">{item.name}</h3>
-                )}
                 <p className="aside-role">{item.role}</p>
                 <WordReveal as="p" text={item.line} className="aside-line" />
               </div>
