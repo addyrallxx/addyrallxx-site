@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { SERVICES } from "@/lib/content";
+import { onWarm } from "@/lib/warm";
 import { WORK_MEDIA, type WorkMedia } from "@/lib/work-media";
 import "./services-viewer.css";
 
@@ -334,6 +335,15 @@ export function ServicesViewer() {
 
     const desktopMq = window.matchMedia("(min-width: 900px)");
     const reduceMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const unregister = onWarm(() => {
+      if (!desktopMq.matches || reduceMq.matches) return;
+      // Decode the first screenshot for each desktop panel at its existing resolution.
+      const images = root.querySelectorAll<HTMLImageElement>(".sv-window img.sv-media-el, .sv-window .sv-slide.is-active");
+      return Promise.allSettled(Array.from(images, image => {
+        image.loading = "eager";
+        return image.decode();
+      }));
+    });
 
     let rafId = 0;
     let current = 0;
@@ -361,7 +371,8 @@ export function ServicesViewer() {
     const tick = () => {
       rafId = 0;
       const diff = target - current;
-      if (Math.abs(diff) < 0.0008) {
+      // Draw the reveal at the tour's actual position before the next hidden step.
+      if (document.documentElement.dataset.intro === "running" || Math.abs(diff) < 0.0008) {
         current = target;
         applyScrollProgress(current);
         return;
@@ -406,6 +417,7 @@ export function ServicesViewer() {
     reduceMq.addEventListener("change", syncMode);
 
     return () => {
+      unregister();
       if (rafId) window.cancelAnimationFrame(rafId);
       if (activeListener) {
         window.removeEventListener("scroll", onScroll);

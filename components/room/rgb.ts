@@ -40,7 +40,7 @@ const FRAG = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
-const GAIN: Record<Part, number> = { fans: 1.25, gpu: 1.2, ram: 1.2, strips: 1.2, case: 1.3, keys: 0.95, ambient: 0.42 };
+const GAIN: Record<Part, number> = { fans: 1.75, gpu: 1.7, ram: 1.65, strips: 1.6, case: 1.7, keys: 1.1, ambient: 0.42 };
 
 /** Which part of the build a GLB material belongs to, by its exported name. */
 export function rgbPart(name: string): Part | null {

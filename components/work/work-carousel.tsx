@@ -753,6 +753,10 @@ export function WorkCarousel() {
             end: () => `+=${Math.round(window.innerHeight * (PIN_VH / 100))}`,
             pin: true,
             scrub: 1.0,
+            // Paint each hidden tour stop before it moves on to the next one.
+            onUpdate: self => {
+              if (document.documentElement.dataset.intro === "running") self.getTween()?.progress(1);
+            },
             invalidateOnRefresh: true,
           },
         });
@@ -1043,7 +1047,7 @@ export function WorkCarousel() {
               >
                 <div className="wc-slide-inner">
                   <div className="wc-copy">
-                    <h3 className="wc-heading">
+                    <h2 className="wc-heading">
                       {externalHref ? (
                         <a
                           className="wc-heading-link"
@@ -1060,7 +1064,7 @@ export function WorkCarousel() {
                           <DiagonalArrow />
                         </Link>
                       )}
-                    </h3>
+                    </h2>
                   </div>
 
                   {media && (

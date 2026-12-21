@@ -353,7 +353,7 @@ export const INFO = {
     { id: "before", label: "Before", title: "I sold the cars first.", body: "Prime Autos in 2022, then a dealership's finance desk in 2024. I'm still an AMVIC-registered salesperson.", image: "/story/car.webp" },
     { id: "school", label: "School", title: "Dhaka to the University of Calgary.", body: "A Levels at Mastermind in 2022, then a computer science degree. I also run operations for the Bangladeshi Students' Society.", image: "/story/school.webp" },
     { id: "now", label: "Now", title: "Two companies and a factory.", body: "Founder and CEO of Handled AI. Co-founder of Puzzled. Named successor at TotalTex.", image: "/story/desk.webp" },
-    { id: "off", label: "Off the clock", title: "A 2008 BMW 335xi.", body: "Six speed manual, Bernina Grey, mostly built by me.", image: "/e92/profile.jpg" },
+    { id: "off", label: "Off the clock", title: "A 2008 BMW 335xi.", body: "Six speed manual, Bernina Grey, mostly built by me.", image: "/e92/v2/bay.webp" },
   ],
 };
 

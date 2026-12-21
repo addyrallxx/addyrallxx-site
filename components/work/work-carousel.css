@@ -467,7 +467,7 @@
     min-height: 0;
     height: 100vh;
     padding: 0;
-    border-radius: 16px;
+    border-radius: 0; /* square on purpose: a rounded clip over moving video costs a 100 ms GPU stall on first use */
     overflow: hidden;
     transform-origin: 50% 64.6341%;
   }

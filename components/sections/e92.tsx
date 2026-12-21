@@ -1,27 +1,42 @@
+// E92 photo, parallax and build details for the home page.
 "use client";
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { CAR } from "@/lib/content";
+import { onWarm } from "@/lib/warm";
 import "./e92.css";
 
+/** Renders the E92 section and sets up its motion during the opening. */
 export function E92() {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
     const section = root.current!;
-
     const media = gsap.matchMedia();
-    media.add("(prefers-reduced-motion: no-preference)", () => {
-      const photo = section.querySelector<HTMLElement>(".car-slide-inner")!;
-      gsap.fromTo(photo, { scale: 1.08, yPercent: 4 }, { scale: 1, yPercent: -4, ease: "none", scrollTrigger: {
-        trigger: section.querySelector(".car-photo"), start: "top bottom", end: "bottom top", scrub: .7,
-        onToggle: self => { photo.style.willChange = self.isActive ? "transform" : ""; },
-      } });
-      gsap.fromTo(section.querySelector(".e92-stripe"), { scaleX: 0 }, { scaleX: 1, duration: .4, ease: "power3.out", scrollTrigger: { trigger: section, start: "top 70%", once: true } });
+    let disposed = false;
+    const unregister = onWarm(() => {
+      if (disposed) return;
+      gsap.registerPlugin(ScrollTrigger);
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        const photo = section.querySelector<HTMLElement>(".car-slide-inner")!;
+        gsap.fromTo(photo, { scale: 1.08, yPercent: 4 }, { scale: 1, yPercent: -4, ease: "none", scrollTrigger: {
+          trigger: section.querySelector(".car-photo"), start: "top bottom", end: "bottom top", scrub: .7,
+          // The hidden tour moves faster than the live scrub can settle.
+          onUpdate: self => {
+            if (document.documentElement.dataset.intro === "running") self.getTween()?.progress(1);
+          },
+          onToggle: self => { photo.style.willChange = self.isActive ? "transform" : ""; },
+        } });
+        gsap.fromTo(section.querySelector(".e92-stripe"), { scaleX: 0 }, { scaleX: 1, duration: .4, ease: "power3.out", scrollTrigger: { trigger: section, start: "top 70%", once: true } });
+      });
+      return section.querySelector<HTMLImageElement>(".car-picture img")?.decode();
     });
-    return () => media.revert();
+    return () => {
+      disposed = true;
+      unregister();
+      media.revert();
+    };
   }, []);
 
   return (
