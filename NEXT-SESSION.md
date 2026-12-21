@@ -1,6 +1,29 @@
 # Portfolio rebuild handoff
 
-## 2026-12-20 14:55: Level 5 paused for the evening (current; read this first)
+## 2026-12-21 07:05: overnight smoothness run (current; read this first)
+On level4 and pushed: 6e62ec1 plus this docs commit. **main and production are NOT updated**: auto mode blocked the push to main, Adnan decides. To ship: `git push origin level4:main`, then run `node scripts/smooth-check.mjs https://addyrallxx-site.vercel.app`.
+Spec: docs/OVERNIGHT-1221.md. Gates: tsc clean, eslint 0 errors, copy-gate clean, build ok.
+
+What changed and why:
+- The "old hero" was public/room/poster.webp under a transparent canvas. It now renders only when WebGL fails. The room wakes half a screen early, and going home from another page waits for room:ready behind the route sheet.
+- Opening: components/intro (stitch.ts drawing, stitch-worker.ts, tour.ts, intro.tsx). Drawn in a worker, at least 8.4 s, 20 s cap from mount. It runs lib/warm.ts tasks, walks the page once so Chrome compiles its paint shaders, then dissolves.
+- onWarm() replaces every "set up when near" pattern. Never create a ScrollTrigger, import a chunk or call refresh during a scroll.
+- Room: one transmission material (the perfume glass) was drawing the whole scene twice. Removed, plus static batching (batch.ts): about 1,350 draws a frame to about 180. Idle renders at 30 fps, full rate while anything moves. RGB is one world-space shader (rgb.ts) driven by the lighting panel (pc-menu.tsx, lib/room/rgb-state.ts).
+- Work clips restart at zero in both directions (Handled had a leftover #t=19). Deck re-recorded uncut at 1080p60, 67 s. Meridian slide is a real recording of the room desktop.
+- New: E92 v8 (20 draws, lit rings), decanter, gamepad, jigsaw display, desktop OS, notebook dive, side project scenes, info chapters, room stills in public/story.
+
+Measured (1440x900, 240 Hz, cold profile, quiet machine): p95 4.3 ms in nearly every section, page height never changes during scroll, no backward jumps. Hero to Work worst frame 162 ms before, 4.4 ms after.
+
+Open:
+1. Two one-off cold-profile stalls: about 67 ms at the first Work handover, about 80 ms entering Work from below. Both are Chrome paint shader compiles, cached after the first visit.
+2. Lighthouse not re-run. The long opening will lower the mobile score.
+3. Physical phone and Safari not tested.
+4. public/room/poster-800.webp is unused; a machine guard held its deletion.
+5. Worktrees wt-work, wt-story, wt-roomui, wt-zip, wt-deck in projects/_archive/portfolio (about 2.5 GB) are fully merged and can be removed.
+6. Card fan (Other Things) still repeats Handled, TotalTex and the E92. Kept because Adnan tuned it; ask before changing.
+7. E92 donor model licences still to confirm. Raw public/room/e92.glb stays uncommitted.
+
+## 2026-12-20 14:55: Level 5 paused for the evening
 Live on main and level4: 61c3300 (room round 6 plus E92 v7) on top of f76b4bf and 84efa7b. Gates at that commit: tsc clean, lint 0 errors, build ok.
 61c3300 shipped: 2048 walnut PBR desk top (also hides the stale shadow mark), E92 seated by its true lowest tyre vertex (no rear float), a silhouette contact shadow with tyre AO, the mouse moved left, a first performance pass (desktop scroll median 20.7 to 12.5 ms). E92 v7 (Gemini, Cycles GPU renders in assets-src/room/e92/v3/renders/v7-*.png): both angel eyes matched D65 white, 19 inch polished BBS LMs with thinner sidewalls, gold M Brembo calipers and drilled ceramic discs, darker Bernina Grey with baked gold flake maps, 5 percent rear and rear-quarter tint, one gloss carbon for the roof, mirrors, lip and diffuser, a PSM ducktail spoiler. Build scripts: assets-src/room/e92/v3/build_v6.py and build_v7.py.
 Usage at pause: Claude 5 h 75 percent (resets about 15:20), week 12 percent; Codex 5 h about 10 percent left (resets 15:30); Gemini 5 h about 46 percent left. Next session starts in a new chat after all three reset: call get_usage, read this section, then ~/.claude/conductor/MISSION.md.

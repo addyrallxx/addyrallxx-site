@@ -325,6 +325,17 @@ system, built fresh.
   applies: assert the page is the site before measuring anything.
 
 <!-- claude-reflect: learned rules (saved from the band; edit freely) -->
+- **Set-up during a scroll is the jank (2026-12-21).** Anything that creates a
+  ScrollTrigger, changes page height, imports a chunk or draws something for
+  the first time goes through `onWarm()` in `lib/warm.ts`, which the opening
+  runs. Gate with `node scripts/smooth-check.mjs <url>` on a production build,
+  with no other agent using the GPU: contention alone added 100 ms spikes.
+- **No glTF transmission materials in the room.** One small glass prop makes
+  three.js render the whole scene twice a frame and compile every shader
+  twice. Use clear-coated alpha glass. The engine converts strays on load.
+- **An unquoted `#id` in a shell command starts a comment** and silently drops
+  every later argument. It hid the last four captures of a run twice.
+
 ## Learned rules
 - When delegating research, ground it in our references, knowledge base, and playbook, and use our tools and assets.
 <!-- end claude-reflect -->
