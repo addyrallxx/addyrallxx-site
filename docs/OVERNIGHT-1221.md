@@ -24,3 +24,12 @@ Owner's bar, his words: "butter smooth", "very immersive motion experience", "wi
 | Zipper | Codex | components/ui/journey-zipper.tsx, components/sections/journey.* |
 | Blender assets (E92, shelf, Puzzled object) | Codex | assets-src/room/** (exports go there; Claude installs them) |
 | Smoothness harness | Codex | scripts/smooth-check.mjs |
+
+## Round 2 (07:20): weight, last stalls, phones
+Budgets are in GOAL.md. Baseline first load: 57.5 MB desktop, 45.6 MB phone, opening ends at 12.8 s and 13.1 s.
+| Lane | Who | Owns |
+|---|---|---|
+| Media weight and loading order | Codex | components/work/work-carousel.tsx, lib/work-media.ts, components/ui/journey-zipper.tsx, components/ui/scroll-video.*, components/ui/section-reveal-preload.tsx, public/work-media, public/puzzled/*.mp4 and *.webm, public/journey-ashform |
+| Phone: home page sections and shared base | Gemini | app/globals.css, app/f12.css, app/f13.css, components/sections/*.css, components/services/*.css, components/work/*.css |
+| Phone: menu, room overlays, inner pages | Gemini | components/chrome/**, components/room/os/**, components/room/pc-menu.*, components/school/**, app/school/**, app/work/** |
+| Opening, tour, room engine | Claude | components/intro, components/room/*.ts, room-scene.tsx, room.css, app/layout.tsx |
