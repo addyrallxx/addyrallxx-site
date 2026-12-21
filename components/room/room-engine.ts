@@ -1398,9 +1398,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
     try { setMeshoptWorkerCount(o.lowPower ? 1 : 2); } catch { /* Decode locally if blob workers are unavailable. */ }
   }
   const names = ["room", "totaltex", "shelfprops", "e92", "pc", "notebook", "deskkit", "lightbar", "ipad", "puzzled"].filter(has);
-  // totaltex in /room/opt/ is Draco-compressed; load its uncompressed WebP GLB from /room/.
-  const UNOPT_GLBS = new Set(["totaltex"]);
-  const glbUrl = (name: string) => UNOPT_GLBS.has(name) ? `/room/${name}.glb` : `/room/opt/${name}.glb`;
+  const glbUrl = (name: string) => `/room/opt/${name}.glb`;
   const loads = names.map(name => fetch(glbUrl(name), { priority: o.lowPower ? "low" : "auto", signal: o.signal })
     .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null));
   const backdrop = win.loadRealBackdrop(invalidate);
@@ -1410,7 +1408,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       if (!bytes) continue;
       await yieldFrame();
       const parseStart = performance.now();
-      const parsing = loader.parseAsync(bytes, UNOPT_GLBS.has(name) ? "/room/" : "/room/opt/");
+      const parsing = loader.parseAsync(bytes, "/room/opt/");
       performance.measure("room:gltf-submit", { start: parseStart });
       const g = await parsing;
       await yieldFrame();

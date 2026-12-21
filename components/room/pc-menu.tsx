@@ -84,9 +84,11 @@ export function PcMenu(p: {
   const rafRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
 
-  onChangeRef.current = onChange;
-  onCloseRef.current = onClose;
-  latestStateRef.current = state;
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onCloseRef.current = onClose;
+    latestStateRef.current = state;
+  }, [onChange, onClose, state]);
 
   /** Throttle live onChange emissions to at most once per animation frame. */
   const emit = useCallback((updater: (prev: RgbState) => RgbState) => {

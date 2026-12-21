@@ -356,19 +356,9 @@ function ProjectTile({
   const [slideIndex, setSlideIndex] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Reset hover playback if the window closes.
-  useEffect(() => {
-    if (!isOpen) {
-      setHovered(false);
-      setVideoReady(false);
-      setSlideIndex(0);
-    }
-  }, [isOpen]);
-
   // Step through multi-screenshot slides (TotalTex Ops) only while hovered and motion is allowed.
   useEffect(() => {
     if (!hovered || reducedMotion || !slides || slides.length < 2) {
-      setSlideIndex(0);
       return;
     }
     const timer = window.setInterval(() => {
@@ -380,7 +370,6 @@ function ProjectTile({
   // Start muted video playback cleanly from frame 0 whenever mounted on hover.
   useEffect(() => {
     if (!hovered || reducedMotion || !videoMp4) {
-      setVideoReady(false);
       return;
     }
     const video = videoRef.current;
@@ -392,7 +381,7 @@ function ProjectTile({
     }
   }, [hovered, reducedMotion, videoMp4]);
 
-  const activePoster = slides && slides.length > 0 ? slides[slideIndex] ?? posterSrc : posterSrc;
+  const activePoster = slides && slides.length > 0 && isOpen && hovered && !reducedMotion ? slides[slideIndex] ?? posterSrc : posterSrc;
 
   return (
     <li className={featured ? "ros-tile-item ros-tile-item--featured" : "ros-tile-item"}>
@@ -404,9 +393,9 @@ function ProjectTile({
         onPointerEnter={(event) => {
           if (event.pointerType === "mouse") setHovered(true);
         }}
-        onPointerLeave={() => setHovered(false)}
+        onPointerLeave={() => { setHovered(false); setVideoReady(false); setSlideIndex(0); }}
         onFocus={() => setHovered(true)}
-        onBlur={() => setHovered(false)}
+        onBlur={() => { setHovered(false); setVideoReady(false); setSlideIndex(0); }}
       >
         <div className="ros-tile-media">
           <img
@@ -418,7 +407,7 @@ function ProjectTile({
             decoding="async"
             className="ros-tile-poster"
           />
-          {hovered && !reducedMotion && videoMp4 && (
+          {isOpen && hovered && !reducedMotion && videoMp4 && (
             <video
               ref={videoRef}
               className={
@@ -476,7 +465,7 @@ export function ProjectsWindowContent({
       <ul className="ros-project-grid">
         {WORK.map((project, index) => (
           <ProjectTile
-            key={project.slug}
+            key={`${project.slug}-${isOpen}-${reducedMotion}`}
             project={project}
             featured={index === 0}
             eager={index < 3}

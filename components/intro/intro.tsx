@@ -124,8 +124,10 @@ export function Intro() {
       await until(runWarm());
       performance.mark("intro:warm");
       ScrollTrigger.refresh();
+      // Work is walked slowly enough for its clips to really play once: the first video under a moving window is the most
+      // expensive thing on the page to draw for the first time.
       // The lower page is walked while the room is still building; the first screens, slowly, once the room is live.
-      if (!still) { await tour(el, 1, 10.5, 0.24, halt); await tour(el, 10.5, Infinity, 0.5, halt); }
+      if (!still) { await tour(el, 1, 10.5, 0.24, halt, 110); await tour(el, 10.5, Infinity, 0.5, halt); }
       performance.mark("intro:toured");
       await until(room);
       performance.mark("intro:room");

@@ -143,10 +143,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
 
   // Trigger menu bar and dock entrance on the next frame (CSS applies the 120 ms delay so frame 0 is pure wallpaper).
   useEffect(() => {
-    if (reducedMotion) {
-      setEntered(true);
-      return;
-    }
+    if (reducedMotion) return;
     const id = window.requestAnimationFrame(() => {
       setEntered(true);
     });
@@ -327,7 +324,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Thin macOS-class menu bar arriving 120 ms after wallpaper. */}
-      <header className="ros-menubar" data-entered={entered ? "true" : "false"}>
+      <header className="ros-menubar" data-entered={(entered || reducedMotion) ? "true" : "false"}>
         <div className="ros-menubar-left">
           <div className="ros-brand">
             <span className="ros-brand-mark" aria-hidden="true" />
@@ -357,7 +354,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
       <main
         ref={stageRef}
         className="ros-stage"
-        data-entered={entered ? "true" : "false"}
+        data-entered={(entered || reducedMotion) ? "true" : "false"}
       >
         <DesktopWindow
           id="projects"
@@ -423,7 +420,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
         openState={openState}
         activeWindow={activeWindow}
         reducedMotion={reducedMotion}
-        entered={entered}
+        entered={entered || reducedMotion}
         frameLoop={frameLoop}
         onSelectApp={handleSelectApp}
         registerIconEl={registerIconEl}
