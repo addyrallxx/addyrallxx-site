@@ -277,6 +277,7 @@ export function TerminalView({ onNavigate }: { onNavigate: (href: string) => voi
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="none"
+          enterKeyHint="send"
           spellCheck={false}
         />
       </form>

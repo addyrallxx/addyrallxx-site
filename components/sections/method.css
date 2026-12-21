@@ -65,14 +65,31 @@
   }
 
   @media (max-width: 719px) {
+    .method-section {
+      padding-top: 88px;
+      padding-bottom: 88px;
+      scroll-margin-top: 88px;
+    }
+
     .method-row {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
+      padding-block: 28px;
+    }
+
+    .method-title {
+      font-size: clamp(24px, 7vw, 32px);
+      line-height: 1.08;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
     }
 
     .method-body {
       font-size: 17px;
+      line-height: 1.5;
+      max-width: 36ch;
     }
   }
 }

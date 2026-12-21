@@ -717,7 +717,7 @@
     }
   }
 
-  /* Phone layout: bottom sheet of 62% height with PC visible above. */
+  /* Phone layout: bottom sheet of ~58% height with grab handle, scroll-snap presets, 1-col controls and PC visible above. */
   @media (max-width: 719px) {
     .pc-menu {
       top: auto;
@@ -725,12 +725,14 @@
       right: 0;
       bottom: 0;
       width: auto;
-      height: 62svh;
-      max-height: 62svh;
+      height: 58svh;
+      height: 58dvh;
+      max-height: 58dvh;
       border-radius: 20px 20px 0 0;
       border-bottom: 0;
       border-left: 0;
       border-right: 0;
+      overscroll-behavior: contain;
     }
 
     @starting-style {
@@ -741,35 +743,168 @@
     }
 
     .pc-menu[data-closing="true"] {
-      transform: translate3d(0, 24px, 0);
+      transform: translate3d(0, 100%, 0);
+    }
+
+    .pc-menu button {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .pc-menu-drag-zone {
+      touch-action: none;
+      flex-shrink: 0;
     }
 
     .pc-menu-handle {
       display: block;
-      width: 38px;
+      width: 40px;
       height: 4px;
       border-radius: 999px;
-      background: rgba(190, 207, 212, 0.32);
-      margin: 8px auto 0;
+      background: rgba(190, 207, 212, 0.38);
+      margin: 10px auto 2px;
       flex-shrink: 0;
     }
 
     .pc-menu-header {
-      padding: 10px 16px 12px;
+      padding: 8px 20px 12px;
+    }
+
+    .pc-menu-power {
+      font-size: 14px;
     }
 
     .pc-menu-scroll {
-      padding: 14px 16px 24px;
-      gap: 18px;
+      padding: 16px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+      gap: 20px;
+      overscroll-behavior: contain;
     }
 
+    .pc-menu-label {
+      font-size: 14px;
+    }
+
+    /* Presets in a horizontal scroll-snap row (M10). */
     .pc-menu-presets {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      -webkit-overflow-scrolling: touch;
+      gap: 8px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
     }
 
-    .pc-menu-case-grid {
-      grid-template-columns: minmax(0, 1fr) 88px;
+    .pc-menu-presets::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pc-menu-preset {
+      flex: 0 0 116px;
+      scroll-snap-align: start;
+      min-height: 64px;
+      padding: 8px;
+    }
+
+    .pc-menu-preset-name {
+      font-size: 14px;
+    }
+
+    .pc-menu-segment {
+      gap: 2px;
+    }
+
+    .pc-menu-segment-btn {
+      font-size: 14px;
+      min-height: 44px;
+      padding: 0 2px;
+    }
+
+    .pc-menu-wells {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .pc-menu-well-item {
+      flex-direction: row;
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: var(--pcm-surface);
+      border: 1px solid var(--pcm-line);
+    }
+
+    .pc-menu-well-hex {
+      font-size: 14px;
+    }
+
+    .pc-menu-slider-label {
+      font-size: 15px;
+    }
+
+    .pc-menu-slider-val {
+      font-size: 14px;
+    }
+
+    .pc-menu-range::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+      margin-top: -10px;
+    }
+
+    .pc-menu-range::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+    }
+
+    /* One column of zone controls on phones. */
+    .pc-menu-case-grid,
+    .pc-menu-case-top-row {
+      grid-template-columns: 1fr;
+    }
+
+    .pc-menu-zone,
+    .pc-menu-zone-ram,
+    .pc-menu-zone-strips,
+    .pc-menu-zone-gpu,
+    .pc-menu-zone-fans,
+    .pc-menu-zone-case {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      height: auto;
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    .pc-menu-zone-fans .pc-menu-zone-svg {
+      width: 28px;
+      height: 36px;
+    }
+
+    .pc-menu-zone-label {
+      font-size: 14px;
+    }
+
+    .pc-menu-reset {
+      min-height: 48px;
+      font-size: 15px;
+    }
+  }
+
+  /* Touch landscape phones (e.g. 844x390): keep panel below the fixed nav bar. */
+  @media (hover: none) and (max-height: 500px) {
+    .pc-menu {
+      top: 84px;
+      bottom: 12px;
+      left: 16px;
+      overscroll-behavior: contain;
     }
   }
 

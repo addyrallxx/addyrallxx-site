@@ -18,6 +18,7 @@ import "./services-viewer.css";
 type EvidenceItem =
   | {
       kind: "video";
+      small?: string;
       poster: string;
       mp4: string;
       webm?: string;
@@ -40,7 +41,7 @@ type EvidenceItem =
     };
 
 const DEALERSHIP_IMAGE = "/services/dealership@2x.webp";
-const DEALERSHIP_SRCSET = "/services/dealership.webp 1000w, /services/dealership@2x.webp 2000w";
+const DEALERSHIP_SRCSET = "/services/dealership.webp 1000w, /services/dealership-1280.webp 1280w, /services/dealership@2x.webp 2000w";
 const SLIDE_INTERVAL_MS = 3200;
 const PIN_SVH = 330;
 const SEGMENTS = 3;
@@ -88,6 +89,7 @@ function getEvidence(index: number, alt: string): EvidenceItem {
       kind: "video",
       poster: entry.poster,
       mp4: entry.mp4,
+      small: entry.small,
       webm: entry.webm,
       alt,
       fit: "contain",
@@ -261,6 +263,8 @@ export function ServicesViewer() {
     if (!root || nearViewport) return;
     const observer = new IntersectionObserver(
       (entries) => {
+        // The opening walks the page once behind its cover; that pass must not download these clips.
+        if (document.documentElement.dataset.intro === "running") return;
         if (entries.some((entry) => entry.isIntersecting)) {
           setNearViewport(true);
           observer.disconnect();
@@ -269,7 +273,9 @@ export function ServicesViewer() {
       { rootMargin: "150% 0px 150% 0px" }
     );
     observer.observe(root);
-    return () => observer.disconnect();
+    const recheck = () => { observer.unobserve(root); observer.observe(root); };
+    window.addEventListener("intro:done", recheck, { once: true });
+    return () => { observer.disconnect(); window.removeEventListener("intro:done", recheck); };
   }, [nearViewport]);
 
   // Sync video playback: set muted as a property before play(), restart from 0 on activation.
@@ -310,21 +316,22 @@ export function ServicesViewer() {
       }
     });
 
+    // Phones: each clip plays only while it is actually on screen, so one decoder runs at a time.
+    const onScreen = new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting }) => {
+        const video = target as HTMLVideoElement;
+        if (!isIntersecting) { video.pause(); return; }
+        video.muted = true;
+        video.playsInline = true;
+        void video.play().catch(() => {});
+      });
+    }, { threshold: 0.35 });
     stackVideoRefs.current.forEach((video) => {
       if (!video) return;
-      if (!isDesktop) {
-        video.muted = true;
-        video.defaultMuted = true;
-        video.playsInline = true;
-        video.loop = true;
-        const playPromise = video.play();
-        if (playPromise && typeof playPromise.catch === "function") {
-          playPromise.catch(() => {});
-        }
-      } else {
-        video.pause();
-      }
+      if (isDesktop) video.pause();
+      else onScreen.observe(video);
     });
+    return () => onScreen.disconnect();
   }, [active, nearViewport]);
 
   // Drive scroll progress from live viewport geometry (desktop, motion allowed).
@@ -581,7 +588,7 @@ export function ServicesViewer() {
                     >
                       {nearViewport && (
                         <>
-                          <source src={item.evidence.mp4} type="video/mp4" />
+                          <source src={item.evidence.small ?? item.evidence.mp4} type="video/mp4" />
                           {item.evidence.webm && (
                             <source src={item.evidence.webm} type="video/webm" />
                           )}

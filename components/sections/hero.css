@@ -2,4 +2,8 @@
 @layer theme, base, components, utilities;
 @layer components {
   section.hero.hero-room { position: relative; display: block; height: 100svh; min-height: 520px; padding: 0; overflow: clip; isolation: isolate; }
+  /* Landscape phones: keep hero height capped to the 100svh viewport instead of 520px. */
+  @media (hover: none) and (max-height: 500px) {
+    section.hero.hero-room { min-height: 0; height: 100svh; max-height: 100svh; }
+  }
 }

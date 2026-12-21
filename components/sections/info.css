@@ -238,29 +238,54 @@
 
   @media (max-width: 719px) {
     .info-section {
-      padding-top: 96px;
+      padding-top: 88px;
+      padding-bottom: 88px;
+      scroll-margin-top: 88px;
     }
 
     .info-bio-display {
       font-size: clamp(28px, 7.6vw, 38px);
       line-height: 1.15;
+      max-width: 36ch;
     }
 
     .info-year-band {
-      margin-top: 32px;
-      margin-bottom: -18px;
+      margin-top: 28px;
+      margin-bottom: -14px;
+    }
+
+    .info-year-label {
+      font-size: 14px;
     }
 
     .info-year-numeral {
-      font-size: clamp(104px, 31vw, 160px);
+      font-size: clamp(96px, 28vw, 148px);
+    }
+
+    .info-stage-inner {
+      gap: 56px;
+    }
+
+    .info-chapter {
+      gap: 28px;
+    }
+
+    .info-chapter-copy {
+      gap: 16px;
     }
 
     .info-chapter-title {
-      font-size: clamp(30px, 8.5vw, 42px);
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 1.02;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
     }
 
     .info-chapter-body {
-      font-size: 18px;
+      font-size: 17px;
+      line-height: 1.5;
+      max-width: 36ch;
     }
   }
 }

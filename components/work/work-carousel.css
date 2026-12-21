@@ -102,12 +102,13 @@
 
   /* Inline link keeps the diagonal arrow attached right after the last word when titles wrap on phones. */
   .wc-heading-link {
-    display: inline;
+    display: inline-block;
+    min-height: 44px;
     color: inherit;
     text-decoration: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: color 200ms ease-out;
+    transition: color 200ms ease-out, scale 120ms ease-out;
   }
 
   .wc-heading-link:focus-visible {
@@ -118,9 +119,10 @@
 
   .wc-heading-link:active {
     opacity: 0.85;
+    scale: 0.97;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .wc-heading-link:hover {
       color: var(--wc-text);
     }
@@ -563,7 +565,7 @@
     background: var(--wc-copper);
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .wc-rail-btn:hover .wc-rail-bar {
       width: 22px;
       background: var(--wc-text);
@@ -574,28 +576,59 @@
     }
   }
 
-  /* Phone layout (<768px): vertical sequence, no pin, 44-60px headings, full-width media. */
-  @media (max-width: 767px) {
+  /* Phone layout (<720px): vertical sequence, 88px section padding, 56px between projects, 28px title to media, full-width media. */
+  @media (max-width: 719px) {
+    .wc-stage {
+      padding-top: 88px;
+      padding-bottom: 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 56px;
+    }
+
     .wc-slide {
       min-height: auto;
-      padding: 56px 20px;
+      padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+      scroll-margin-top: 88px;
     }
 
     .wc-slide-inner {
       grid-template-columns: 1fr;
-      gap: 24px;
+      gap: 28px;
     }
 
     .wc-copy {
       text-align: left;
+      gap: 16px;
     }
 
     .wc-heading {
-      font-size: clamp(44px, 11vw, 60px);
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 1.02;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
     }
 
     .wc-media {
+      width: 100%;
       aspect-ratio: 16 / 9;
+    }
+
+    /* TotalTex Ops dashboard: show a larger 4:3 crop anchored top-left instead of an unreadable contain-fitted thumbnail. */
+    .wc-slide[data-slug="totaltex-ops"] .wc-media {
+      aspect-ratio: 4 / 3;
+    }
+
+    .wc-slide[data-slug="totaltex-ops"] .wc-slideshow {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .wc-slide[data-slug="totaltex-ops"] .wc-slide-img {
+      object-fit: cover;
+      object-position: left top;
     }
 
     .wc-media-split {
@@ -603,7 +636,7 @@
     }
 
     .wc-media-dual {
-      gap: 38px;
+      gap: 32px;
       aspect-ratio: 4 / 3;
     }
 
@@ -653,6 +686,69 @@
     }
   }
 
+  /* Preserve tablet 720-767px unpinned behaviour identically to before. */
+  @media (min-width: 720px) and (max-width: 767px) {
+    .wc-slide {
+      min-height: auto;
+      padding: 56px 20px;
+    }
+
+    .wc-slide-inner {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+
+    .wc-copy {
+      text-align: left;
+    }
+
+    .wc-heading {
+      font-size: clamp(44px, 11vw, 60px);
+    }
+
+    .wc-media {
+      aspect-ratio: 16 / 9;
+    }
+
+    .wc-media-split {
+      gap: 12px;
+    }
+
+    .wc-media-dual {
+      gap: 38px;
+      aspect-ratio: 4 / 3;
+    }
+
+    .wc-rail {
+      display: none !important;
+    }
+  }
+
+  /* Landscape phones (e.g. 844x390): keep pinned slide inside 100svh with clear nav room and no clipped media. */
+  @media (hover: none) and (max-height: 500px) {
+    .wc-root[data-pinned="true"] .wc-stage,
+    .wc-root[data-pinned="true"] .wc-slide {
+      height: 100svh;
+    }
+
+    .wc-root[data-pinned="true"] .wc-slide-counter {
+      padding: 76px 64px 16px 20px;
+    }
+
+    .wc-slide-inner {
+      gap: 12px;
+    }
+
+    .wc-heading {
+      font-size: clamp(28px, 4.5vw, 40px);
+      line-height: 1.02;
+    }
+
+    .wc-media {
+      width: min(100%, 420px);
+    }
+  }
+
   /* Reduced motion: settled vertical stack, no clipping, scaling, or pin. */
   @media (prefers-reduced-motion: reduce) {
     .wc-root {
@@ -693,4 +789,14 @@
       display: none !important;
     }
   }
+
+  /* Rounded corners without rounded clips. Chrome builds a new GPU program for every mix of rounded clip, playing video,
+     opacity and scale, and each costs 40 to 100 ms the first time it scrolls by. Plain rectangles need none of them, so
+     the corners are painted over: a ring in the surrounding colour, cut by the player's own square edge. */
+  .wc-root :is(.wc-player, .wc-media-asset, .wc-media-contain, .wc-live-wrap, .wc-slideshow, .wc-slide-img, .wc-phone-screen, .wc-iphone-screen) { border-radius: 0; }
+  .wc-root .wc-player { position: relative; overflow: hidden; }
+  .wc-root :is(.wc-player, .wc-phone-screen, .wc-iphone-screen)::after { content: ""; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: var(--wc-corner, 14px); box-shadow: 0 0 0 40px var(--wc-corner-ink, var(--wc-bg)); }
+  .wc-root .wc-phone-screen { --wc-corner: 6px; --wc-corner-ink: #070709; }
+  .wc-root .wc-phone-s26 .wc-phone-screen { --wc-corner: 9px; }
+  .wc-root .wc-iphone-screen { --wc-corner: 12.1% / 5.55%; --wc-corner-ink: #050506; }
 }

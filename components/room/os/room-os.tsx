@@ -26,11 +26,9 @@ import {
 import "./room-os.css";
 
 // Calgary blue hour backdrop layers from public/room/backdrop (sharpest skyline over Rockies and sky).
-const WALLPAPER_LAYERS = [
-  "/room/backdrop/sky.webp",
-  "/room/backdrop/mountains-far.webp",
-  "/room/backdrop/city.webp",
-] as const;
+// Phones reuse the 2048 px versions the room has already downloaded. This chunk only ever runs in the browser.
+const LAYER_SIZE = typeof window !== "undefined" && window.innerWidth < 720 ? "-sm" : "";
+const WALLPAPER_LAYERS = ["sky", "mountains-far", "city"].map(name => `/room/backdrop/${name}${LAYER_SIZE}.webp`);
 
 // Warm the wallpaper images as soon as this chunk loads during the monitor camera fly-in so frame 0 has no black flash.
 if (typeof window !== "undefined") {
@@ -112,6 +110,7 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
+  const dockCloseRef = useRef<HTMLButtonElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const dockIconsRef = useRef<Record<WindowId, HTMLButtonElement | null>>({
     projects: null,
@@ -163,7 +162,11 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
     returnFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    backButtonRef.current?.focus();
+    if (backButtonRef.current && backButtonRef.current.offsetParent !== null) {
+      backButtonRef.current.focus();
+    } else {
+      dockCloseRef.current?.focus();
+    }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -423,6 +426,8 @@ function RoomOSInner({ onClose }: { onClose: () => void }) {
         entered={entered || reducedMotion}
         frameLoop={frameLoop}
         onSelectApp={handleSelectApp}
+        onClose={onClose}
+        closeButtonRef={dockCloseRef}
         registerIconEl={registerIconEl}
       />
     </div>

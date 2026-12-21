@@ -9,7 +9,8 @@
   .fan-card:nth-child(1) { --x: -248px; --y: 20px; --r0: -2; --r1: -8; }
   .fan-card:nth-child(2) { --x: 0px; --y: 0px; --r0: 0; --r1: 0; }
   .fan-card:nth-child(3) { --x: 248px; --y: 20px; --r0: 2; --r1: 8; }
-  .fan-link { position: relative; display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; isolation: isolate; color: #F3F4F2; transition: translate 750ms cubic-bezier(.16, 1, .3, 1); }
+  .fan-link { position: relative; display: block; width: 100%; height: 100%; border-radius: inherit; overflow: hidden; isolation: isolate; color: #F3F4F2; transition: translate 750ms cubic-bezier(.16, 1, .3, 1), scale 120ms ease-out; }
+  .fan-link:active { scale: 0.97; }
   /* Real photos and product UI keep their natural colour on Ash Form cards. */
   .fan-face { position: absolute; inset: 0; z-index: -1; background: #242329; }
   .fan-face img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -35,20 +36,26 @@
   @media (min-width: 720px) and (max-width: 1599px) { .fan-composition { --k: .78; } .other-band { gap: 8px; } }
   @media (min-width: 720px) and (max-width: 1099px) { .fan-composition { --k: .6; } }
   @media (max-width: 719px) {
-    .other-band { flex-direction: column; gap: 8px; padding: 48px 0; scroll-margin-top: 84px; }
-    .other-band > .t-display-l, .other-band h2 { font-size: clamp(48px, 12vw, 86px); }
-    .fan-composition { width: 100%; height: 266px; }
-    .card-fan { --cw: 156px; --ch: 206px; }
-    /* Overlapping three-card fan on a phone: tap brings a card forward. */
-    .fan-card:nth-child(1) { --x: -72px; --y: 14px; --r0: -2; --r1: -10; }
+    .other-band { flex-direction: column; gap: 28px; padding: 0; scroll-margin-top: 88px; overflow: visible; }
+    .other-band > .t-display-l, .other-band h2 { font-size: clamp(40px, 11.5vw, 56px); line-height: 1.02; }
+    .fan-composition { width: 100%; height: 204px; }
+    /* Three-card spread sized for 360px phones so all three names stay uncovered and uncut. */
+    .card-fan { --cw: clamp(98px, 28vw, 122px); --ch: clamp(148px, 41vw, 180px); }
+    .fan-card:nth-child(1) { --x: calc(var(--cw) * -1.04); --y: 8px; --r0: -2; --r1: -4; }
     .fan-card:nth-child(2) { --x: 0px; --y: 0px; --r0: 0; --r1: 0; }
-    .fan-card:nth-child(3) { --x: 72px; --y: 14px; --r0: 2; --r1: 10; }
+    .fan-card:nth-child(3) { --x: calc(var(--cw) * 1.04); --y: 8px; --r0: 2; --r1: 4; }
     .fan-card[data-front="true"] { z-index: 5; }
-    .fan-card[data-front="true"] .fan-link { translate: 0 -18px; }
-    .fan-card[data-front="true"] .fan-text strong { transform: translateY(-54px); }
-    .fan-text strong { font-size: 16px; overflow-wrap: anywhere; }
-    .fan-text span { font-size: 12px; line-height: 1.3; -webkit-line-clamp: 3; }
-    .fan-meta { padding: 10px 11px 12px; }
+    .fan-card[data-front="true"] .fan-link { translate: 0 -14px; }
+    .fan-card[data-front="true"] .fan-text strong { transform: translateY(-58px); }
+    .fan-text strong { font-size: 14px; line-height: 1.2; overflow-wrap: normal; word-break: normal; }
+    .fan-text span { font-size: 14px; line-height: 1.3; -webkit-line-clamp: 3; }
+    .fan-meta { padding: 8px 8px 10px; }
+  }
+  /* Landscape phones: scale the horizontal fan down so OTHER and THINGS never clip. */
+  @media (hover: none) and (max-height: 500px) {
+    .other-band { padding: 40px 20px; gap: 16px; }
+    .other-band > .t-display-l, .other-band h2 { font-size: 36px; line-height: 1.02; }
+    .fan-composition { --k: 0.46; }
   }
   @media (prefers-reduced-motion: reduce) { .fan-link, .fan-text strong, .fan-text span { transition: none; } }
 }

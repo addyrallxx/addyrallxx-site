@@ -134,7 +134,7 @@
     color: var(--sv-ink);
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .sv-item:not(.is-active) .sv-trigger:hover .sv-title {
       color: var(--sv-ink);
     }
@@ -176,7 +176,7 @@
     outline-offset: 4px;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .sv-cta:hover {
       opacity: 0.92;
     }
@@ -402,8 +402,61 @@
     }
   }
 
-  /* Phones (< 768px): disable slideshow cross-fade to prevent double exposure. */
-  @media (max-width: 767px) {
+  /* Phones (< 720px): shared phone spacing (88px section, 56px item, 28px media, 16px copy), 17px body, readable top-left dashboard crop. */
+  @media (max-width: 719px) {
+    .sv-section {
+      scroll-margin-top: 88px;
+    }
+
+    .sv-stage {
+      padding-top: 88px;
+      padding-bottom: 88px;
+    }
+
+    .sv-heading {
+      margin-bottom: 28px;
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 1.02;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
+    }
+
+    .sv-stack-list {
+      gap: 56px;
+    }
+
+    .sv-stack-desc {
+      margin: 16px 0 28px;
+      font-size: 17px;
+      line-height: 1.5;
+      max-width: 36ch;
+    }
+
+    .sv-stack-cta {
+      margin-top: 28px;
+      font-size: 16px;
+    }
+
+    .sv-slide {
+      object-fit: cover;
+      object-position: left top;
+      transition: none;
+    }
+
+    .sv-slide.is-prev {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .sv-slide.is-active {
+      animation: none;
+      transform: scale(1);
+    }
+  }
+
+  /* Tablet 720-767px: preserve existing slideshow crossfade disable without touching desktop >= 720px layout. */
+  @media (min-width: 720px) and (max-width: 767px) {
     .sv-slide {
       transition: none;
     }

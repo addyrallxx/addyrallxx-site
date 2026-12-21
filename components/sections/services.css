@@ -31,7 +31,9 @@
   .svc-title { display: block; }
   .svc-description { display: block; margin-top: 6px; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.4; }
   .svc-cta { margin-top: 24px; color: #0A0F2C; background: #F3F0E8; border-color: #F3F0E8; }
-  .svc-cta:hover { color: #0A0F2C; background: #FFFFFF; border-color: #FFFFFF; }
+  @media (hover: hover) and (pointer: fine) {
+    .svc-cta:hover { color: #0A0F2C; background: #FFFFFF; border-color: #FFFFFF; }
+  }
   .svc-row[aria-current] .svc-number { color: var(--accent); }
   .svc-panels { min-width: 0; }
   .svc-panel { height: 100vh; display: grid; align-content: center; scroll-margin-top: 0; }

@@ -114,11 +114,15 @@
     transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out;
   }
 
-  .skills-list[data-breathing="true"] .skill-ink:not(:hover) {
+  .skills-list[data-breathing="true"] .skill-ink {
     transition: none;
   }
 
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .skills-list[data-breathing="true"] .skill-ink:hover {
+      transition: font-variation-settings 260ms ease-out, letter-spacing 260ms ease-out;
+    }
+
     .skills-list .skill-ink:hover {
       font-variation-settings: "wdth" 125;
       letter-spacing: 0.02em;
@@ -127,11 +131,17 @@
 
   @media (max-width: 719px) {
     .skills-flow {
-      gap: 28px 18px;
+      gap: 28px 16px;
+    }
+
+    html .skills-list button {
+      font-size: 14px;
+      min-height: 44px;
     }
 
     html .skills-list li {
       font-size: 17px;
+      line-height: 1.4;
     }
   }
 
@@ -215,9 +225,15 @@
   }
 
   @media (max-width: 719px) {
-    /* Add 24px extra top padding on phones so the sphere card clears the floating nav. */
+    /* Shared 88px phone section padding clears the 68px fixed nav cleanly. */
     html .tools.home-section {
-      padding-top: calc(var(--u) * 4 + 24px);
+      padding-top: 88px;
+      padding-bottom: 88px;
+      scroll-margin-top: 88px;
+    }
+
+    .tools .tools-grid {
+      gap: 28px;
     }
 
     .tools .sphere-column {

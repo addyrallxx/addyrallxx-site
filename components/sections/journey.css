@@ -101,10 +101,25 @@
 
   @media (max-width: 719px) {
     .journey .journey-title {
-      font-size: clamp(30px, 9.6vw, 48px);
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 1.02;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
     }
     .journey-place {
-      padding: clamp(96px, 14svh, 128px) 4vw clamp(48px, 10svh, 88px);
+      padding: 88px max(20px, env(safe-area-inset-right)) 88px max(20px, env(safe-area-inset-left));
+    }
+  }
+
+  /* Landscape phones: keep pinned journey inside 100svh and clear the fixed nav. */
+  @media (hover: none) and (max-height: 500px) {
+    .journey-place {
+      padding: 76px 20px 24px;
+    }
+    .journey .journey-title {
+      font-size: clamp(32px, 6vw, 48px);
+      line-height: 1.02;
     }
   }
 

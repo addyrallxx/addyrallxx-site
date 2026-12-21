@@ -49,6 +49,8 @@ export function E92() {
           <div className="car-photo">
             <div className="car-slide car-slide-profile"><div className="car-slide-inner">
               <picture className="car-picture">
+                {/* The same pixels, without the sides a portrait phone never shows. */}
+                <source media="(max-width: 719px) and (orientation: portrait)" srcSet="/e92/hero-v2-phone.webp" type="image/webp" />
                 <source srcSet="/e92/hero-v2.webp" type="image/webp" />
                 <img src="/e92/hero-v2.webp" width={2880} height={1620} alt={CAR.title} decoding="async" loading="eager" />
               </picture>

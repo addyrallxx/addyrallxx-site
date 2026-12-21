@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { FOOTER, WORK, WORK_META } from "@/lib/content";
 import { SectionReveal } from "@/components/ui/section-reveal";
 import { ProjectMedia } from "../project-media";
+import "../work-phone.css";
 
 export const dynamicParams = false;
 export function generateStaticParams() { return WORK.map(({ slug }) => ({ slug })); }

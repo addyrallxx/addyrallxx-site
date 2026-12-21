@@ -871,6 +871,11 @@
   opacity: 0.9;
 }
 
+/* Phone-only thumb-reachable close button inside the bottom bar; hidden on desktop >= 720px. */
+.ros-dock-close {
+  display: none;
+}
+
 /* Phones: full-screen wallpaper, windows as bottom sheets, dock as bottom bar. */
 @media (max-width: 767px) {
   .ros-menubar {
@@ -1006,6 +1011,145 @@
 
   .ros-dock-dot {
     display: none;
+  }
+}
+
+/* Phone pass 2 (< 720px): full-height 100dvh, 20px gutters, >=14px small text, 16px terminal input, thumb-reachable close in bottom bar. */
+@media (max-width: 719px) {
+  .ros-root {
+    height: 100svh;
+    height: 100dvh;
+  }
+
+  .ros-menubar {
+    height: auto;
+    min-height: 48px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 20px 8px;
+  }
+
+  .ros-brand,
+  .ros-clock,
+  .ros-window-title {
+    font-size: 14px;
+  }
+
+  /* On phones, the single close button lives in the bottom dock within thumb reach. */
+  .ros-back-btn {
+    display: none;
+  }
+
+  .ros-window-body {
+    padding: 16px 20px 24px;
+  }
+
+  .ros-projects-subtitle {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .ros-projects-count {
+    font-size: 14px;
+  }
+
+  .ros-project-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .ros-tile-caption {
+    padding: 14px 16px 16px;
+    gap: 8px;
+  }
+
+  .ros-tile-top {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .ros-tile-name {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+
+  .ros-tile-kind,
+  .ros-tile-open {
+    font-size: 14px;
+    text-align: left;
+  }
+
+  .ros-tile-line {
+    font-size: 16px;
+    line-height: 1.45;
+    max-width: 36ch;
+  }
+
+  .ros-terminal {
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 14px;
+  }
+
+  .ros-terminal-form {
+    min-height: 48px;
+  }
+
+  .ros-terminal-input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .ros-kicker,
+  .ros-assistant-status,
+  .ros-lane-role,
+  .ros-stage-item {
+    font-size: 14px;
+  }
+
+  .ros-assistant-request {
+    font-size: 17px;
+    line-height: 1.35;
+  }
+
+  .ros-lane-name {
+    font-size: 16px;
+  }
+
+  .ros-dock {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .ros-dock-item {
+    min-height: 52px;
+    min-width: 44px;
+    padding: 6px 4px;
+    gap: 4px;
+  }
+
+  .ros-dock-close {
+    display: flex;
+  }
+
+  .ros-dock-label {
+    font-size: 14px;
+    line-height: 1.15;
+  }
+}
+
+/* Touch landscape phones (e.g. 844x390): keep back button >= 44px and readable without altering mouse desktop. */
+@media (hover: none) and (max-height: 500px) {
+  .ros-root {
+    height: 100dvh;
+  }
+
+  .ros-menubar {
+    height: 52px;
+  }
+
+  .ros-back-btn {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
   }
 }
 

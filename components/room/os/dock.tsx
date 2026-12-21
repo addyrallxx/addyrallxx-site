@@ -3,7 +3,8 @@
 // Imported by room-os.tsx.
 
 import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { PointerEvent, RefObject } from "react";
+import { ROOM } from "../../../lib/content";
 import { stepSpring, type OsFrameLoop, type SpringState } from "./motion";
 import { OS_STRINGS } from "./os-strings";
 import type { WindowId } from "./windows";
@@ -22,6 +23,8 @@ type DockProps = {
   entered: boolean;
   frameLoop: OsFrameLoop;
   onSelectApp: (id: WindowId) => void;
+  onClose: () => void;
+  closeButtonRef?: RefObject<HTMLButtonElement | null>;
   registerIconEl: (id: WindowId, el: HTMLButtonElement | null) => void;
 };
 
@@ -88,6 +91,8 @@ export function DesktopDock({
   entered,
   frameLoop,
   onSelectApp,
+  onClose,
+  closeButtonRef,
   registerIconEl,
 }: DockProps) {
   const iconRefs = useRef<Record<WindowId, HTMLButtonElement | null>>({
@@ -251,6 +256,22 @@ export function DesktopDock({
             </button>
           );
         })}
+        {/* Thumb-reachable close button shown only on phones (< 720px) inside the safe-area bottom bar. */}
+        <button
+          ref={closeButtonRef}
+          type="button"
+          className="ros-dock-item ros-dock-close"
+          aria-label={ROOM.back}
+          onClick={onClose}
+        >
+          <span className="ros-dock-glyph" aria-hidden="true">
+            <svg className="ros-dock-svg" viewBox="0 0 48 48" width="48" height="48">
+              <rect x="2" y="2" width="44" height="44" rx="11" fill="#242329" stroke="#df855d" strokeWidth="1.5" />
+              <path d="M17 17L31 31M31 17L17 31" stroke="#e6ecee" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span className="ros-dock-label">{ROOM.close}</span>
+        </button>
       </nav>
     </div>
   );

@@ -1,32 +1,37 @@
 @media (max-width: 719px) { html:root { --gutter: 20px; } }
 @layer components {
   @media (max-width: 719px) {
-    html .t-display-xl { font-size: 15vw; }
-    html .t-display-l { font-size: 12vw; }
-    html .t-body { font-size: 17px; max-width: 40ch; }
+    /* Shared phone typography and spacing system: 20px gutters, 88px section padding, 17px body, 14px min small text, 40-56px display at 1.02. */
+    html .t-display-xl { font-size: clamp(40px, 11.5vw, 56px); line-height: 1.02; overflow-wrap: normal; word-break: normal; hyphens: none; }
+    html .t-display-l { font-size: clamp(40px, 11.5vw, 56px); line-height: 1.02; overflow-wrap: normal; word-break: normal; hyphens: none; }
+    html .t-body { font-size: 17px; line-height: 1.5; max-width: 36ch; }
+    html .t-small { font-size: 14px; line-height: 1.4; }
+    html .t-label { font-size: 14px; line-height: 1.3; }
+    html .home-section { padding-top: 88px; padding-bottom: 88px; scroll-margin-top: 88px; }
+    html .section-heading { margin-bottom: 16px; }
     html .hero .kinetic-letter { font-variation-settings: "wdth" 100, "wght" 800; }
     html .hero-line { white-space: nowrap; }
     html .contact .t-display-xl { font-variation-settings: "wdth" 75; }
     html .school-page .page-hero h1 { font-variation-settings: "wdth" 100; overflow-wrap: normal; }
     html .work-outline { font-size: clamp(32px, 10vw, 48px); overflow-wrap: normal; }
     html .home-section, html .hero { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
-    html .hero { min-height: 100svh; height: auto; padding-top: max(100px, calc(64px + env(safe-area-inset-top))); padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+    html .hero { min-height: 100svh; height: auto; padding-top: max(100px, calc(64px + env(safe-area-inset-top))); padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
     html .chrome-top { top: max(12px, env(safe-area-inset-top)); }
     html .chrome-top::before { height: calc(96px + env(safe-area-inset-top)); background: linear-gradient(to bottom, var(--bg) 0 calc(64px + env(safe-area-inset-top)), transparent); }
     html .chrome-top, html .chrome-bottom { left: max(20px, env(safe-area-inset-left)); right: max(20px, env(safe-area-inset-right)); }
-    html .chrome-bottom { bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; gap: 8px; font-size: 12px; }
+    html .chrome-bottom { bottom: max(16px, env(safe-area-inset-bottom)); align-items: center; gap: 8px; font-size: 14px; }
     html .chrome-bottom::before { height: calc(64px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 0 calc(40px + env(safe-area-inset-bottom)), transparent); }
-    html .chrome-bottom .clocks { flex-direction: row; gap: 8px; font-size: 12px; }
+    html .chrome-bottom .clocks { flex-direction: row; gap: 8px; font-size: 14px; }
     html .chrome-bottom .split-flap { font-family: inherit; }
     html .chrome-bottom .split-flap .flap-visual { display: none; }
     /* Tailwind's sr-only utility layer must yield for these visible phone clock digits. */
     html .chrome-bottom .split-flap > .sr-only { all: unset !important; }
     html .chrome-bottom .clock { gap: 0; }
     html .chrome-bottom .clock-city, html .chrome-bottom .clock-figure { display: none; }
-    html .chrome-bottom .availability { max-width: none; white-space: nowrap; gap: 4px; font-size: 11px; }
+    html .chrome-bottom .availability { max-width: none; white-space: nowrap; gap: 4px; font-size: 14px; }
     html .chrome-bottom[data-past-hero="true"][data-scroll-up="true"] { visibility: visible; }
-    html .menu-sheet { height: 100dvh; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-    html .menu-sheet nav a { display: flex; align-items: center; font-size: clamp(32px, 8vw, 64px); line-height: .95; }
+    html .menu-sheet { height: 100dvh; overscroll-behavior: contain; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+    html .menu-sheet nav a { display: flex; align-items: center; font-size: clamp(32px, 8vw, 56px); line-height: 1.02; }
     html .menu-sheet[open] nav a { animation: phone-menu-rise 400ms var(--ease-out) both; }
     html .menu-sheet[open] nav a:nth-child(2) { animation-delay: 60ms; }
     html .menu-sheet[open] nav a:nth-child(3) { animation-delay: 120ms; }
@@ -36,15 +41,15 @@
     html .work-stack { padding-bottom: 0; }
     html .marquee-item { font-size: 9vw; }
     html .kinetic-marquee { contain-intrinsic-size: auto 9.45vw; }
-    html .e92 .car-photo { height: 76vw; }
-    html .e92 .car-caption .t-display-l { font-size: 12vw; }
-    html .e92 .car-caption { right: var(--gutter); }
-    html .glyph-pit { height: 300px; }
-    html .contact, html .project-page, html .work-page { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+    html .e92 .car-photo { height: min(76vw, 62svh); }
+    html .e92 .car-caption .t-display-l { font-size: clamp(40px, 11.5vw, 56px); line-height: 1.02; }
+    html .e92 .car-caption { right: var(--gutter); bottom: 20px; }
+    html .glyph-pit { height: 120px; }
+    html .contact, html .project-page, html .work-page { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
     html .contact a, html .contact button, html .back-link, html .project-page a { min-width: 44px; min-height: 44px; }
     html .email-copy { min-width: 0; max-width: calc(100% - 6px); padding-inline: 16px; overflow-wrap: anywhere; }
     html .hero-facts > div, html .project-meta li { min-width: 0; }
-    html .page-hero, html .work-copy, html .course-tree { overflow-wrap: anywhere; }
+    html .page-hero, html .work-copy, html .course-tree { overflow-wrap: break-word; }
   }
   @media (max-width: 719px) and (prefers-reduced-motion: reduce) {
     html .menu-sheet[open] nav a { animation: none; }
@@ -56,12 +61,20 @@
     html .chrome-top { min-height: 56px; padding: 4px 6px 4px 16px; gap: 8px; border-radius: 16px; }
     html .chrome-top a, html .chrome-top button { min-height: 44px; }
     html .chrome-name a { font-size: 16px; }
-    html .chrome-nav > button, html .chrome-nav > button:hover, html .chrome-nav > button:focus-visible { padding-inline: 16px; background: var(--ink); color: var(--bg); }
+    html .chrome-nav > button, html .chrome-nav > button:focus-visible { padding-inline: 16px; background: var(--ink); color: var(--bg); }
     html .chrome-bottom { flex-wrap: wrap; row-gap: 4px; }
     html .chrome-bottom .clocks { width: 100%; justify-content: space-between; gap: 12px; }
     html .chrome-bottom .clock { gap: 4px; }
-    html .chrome-bottom .clock-city { display: inline; font-size: 11px; }
-    html .chrome-bottom .clock-period { font-size: 10px; }
+    html .chrome-bottom .clock-city { display: inline; font-size: 14px; }
+    html .chrome-bottom .clock-period { font-size: 14px; }
     html .chrome-bottom .availability { width: 100%; justify-content: center; }
+  }
+  @media (max-width: 719px) and (hover: hover) and (pointer: fine) {
+    html .chrome-nav > button:hover { padding-inline: 16px; background: var(--ink); color: var(--bg); }
+  }
+  /* Phone landscape (short touch viewports): keep heroes inside 100svh and readable text clear of the fixed nav. */
+  @media (hover: none) and (max-height: 500px) {
+    html .hero { min-height: 0; height: 100svh; max-height: 100svh; padding-top: 76px; padding-bottom: 24px; }
+    html .t-label { font-size: 14px; }
   }
 }

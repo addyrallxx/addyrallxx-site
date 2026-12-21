@@ -3,6 +3,7 @@ import { OTHER, WORK_LABEL, WORK } from "@/lib/content";
 import { WorkCarousel } from "@/components/work/work-carousel";
 import { SmallerList } from "@/components/work/smaller-list";
 import { SectionReveal } from "@/components/ui/section-reveal";
+import "./work-phone.css";
 
 export const metadata: Metadata = { title: WORK_LABEL, description: WORK.map(project => project.line).join(" ") };
 

@@ -12,4 +12,44 @@
   .project-type-panel > span { color: transparent; -webkit-text-stroke: 1px var(--bg); text-shadow: none; overflow-wrap: anywhere; }
   .project-type-panel ul { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; font-family: var(--font-mono), monospace; }
   .project-type-panel li { padding: 6px 12px; border: 1px solid currentColor; border-radius: var(--r-pill); }
+
+  @media (max-width: 719px) {
+    .project-hero-media {
+      width: 100%;
+      padding-inline: 20px;
+      margin-top: 28px;
+    }
+
+    .project-media .project-cover,
+    .project-media .project-image {
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .project-media.project-media-phone .project-cover,
+    .project-media.project-media-phone .project-image {
+      width: 100%;
+      max-width: 320px;
+      margin-inline: auto;
+    }
+
+    .project-media.project-images {
+      grid-template-columns: 1fr;
+      gap: 28px;
+      padding: 0 20px;
+    }
+
+    .project-type-panel {
+      min-height: 36svh;
+      padding: 28px 20px;
+      gap: 28px;
+      border-radius: 16px;
+    }
+
+    .project-type-panel li {
+      font-size: 14px;
+      padding: 8px 14px;
+    }
+  }
 }

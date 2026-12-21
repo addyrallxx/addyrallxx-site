@@ -1,6 +1,5 @@
 ﻿// Native-size Blender sequence player, mounted by the Journey section during warm-up.
 const FRAMES = 240;
-const LAST = FRAMES - 1;
 const WARM_FRAMES = 24;
 const DECODE_WINDOW = 48;
 const DECODE_BATCH = 6;
@@ -76,6 +75,10 @@ export function mountJourneyZipper(
   reduced: boolean,
   advanceTimeline: (progress: number) => void,
 ) {
+  const stride = size === 960 ? 2 : 1;
+  const frameCount = FRAMES / stride;
+  const last = frameCount - 1;
+  const section = host.closest(".journey")!;
   const canvas = host.querySelector("canvas")!;
   const ctx = canvas.getContext("2d", { alpha: false })!;
   const connection = (navigator as Navigator & { connection?: DataConnection }).connection;
@@ -87,8 +90,10 @@ export function mountJourneyZipper(
   const downloading = new Set<number>();
   const decoding = new Set<number>();
   let background = new AbortController();
-  let visible = false, warmed = false, fetching = false;
-  let index = reduced ? LAST : 0, target = index, requested = index, shown = -1;
+  let visible = false, warmStarted = false, warmed = false, fetching = false;
+  let backgroundReady = false;
+  let backgroundTimer = 0;
+  let index = reduced ? last : 0, target = index, requested = index, shown = -1;
   let direction = 1, paints = 0, raf = 0, deadline = 0;
   let cancelDecode: (() => void) | undefined;
   let cancelFetch: (() => void) | undefined;
@@ -98,13 +103,13 @@ export function mountJourneyZipper(
   function stand(frame: number) {
     let f = frame;
     while (failed.has(f) && f > 0) f--;
-    while (failed.has(f) && f < LAST) f++;
+    while (failed.has(f) && f < last) f++;
     return f;
   }
 
   /** Paint the exact timeline sample, or leave the previous pixels intact. */
   function paint(progress: number) {
-    const sample = progress * LAST;
+    const sample = progress * last;
     if (!visible || document.hidden || Math.abs(sample - shown) < .0001) return;
     const lower = Math.floor(sample), upper = Math.ceil(sample);
     const first = images.get(stand(lower)), second = images.get(stand(upper));
@@ -137,7 +142,7 @@ export function mountJourneyZipper(
 
     const distance = target - index;
     let sample = shown < 0 ? index : Math.abs(distance) < .03 ? target
-      : index + Math.sign(distance) * Math.min(Math.abs(distance) * .14, MAX_STEP);
+      : index + Math.sign(distance) * Math.min(Math.abs(distance) * .14, MAX_STEP / stride);
     const lower = Math.floor(sample), upper = Math.ceil(sample);
     const newWindow = lower !== Math.floor(requested);
     requested = sample;
@@ -154,9 +159,9 @@ export function mountJourneyZipper(
 
     index = sample;
     deadline = Math.max(deadline + PAINT_INTERVAL, now + PAINT_INTERVAL * .8);
-    advanceTimeline(index / LAST);
+    advanceTimeline(index / last);
     // A stationary timeline does not dispatch onUpdate for its opening sample.
-    paint(index / LAST);
+    paint(index / last);
     requestDraw();
   }
 
@@ -168,12 +173,12 @@ export function mountJourneyZipper(
 
   /** Keep both blend neighbours first, then bias the remaining slots toward travel. */
   function decodeOrder() {
-    if (reduced) return [LAST];
+    if (reduced) return [last];
     const lower = Math.floor(requested), upper = Math.ceil(requested);
     const order = lower === upper ? [lower] : [lower, upper];
     if (connection?.saveData) return order;
 
-    const start = Math.max(0, Math.min(FRAMES - DECODE_WINDOW, lower - (direction > 0 ? 14 : 33)));
+    const start = Math.max(0, Math.min(frameCount - DECODE_WINDOW, lower - (direction > 0 ? 14 : 33)));
     const end = start + DECODE_WINDOW - 1;
     // Two steps ahead for every step behind, while retaining the whole window for reversal.
     for (let distance = 1; order.length < DECODE_WINDOW; distance++) {
@@ -190,7 +195,7 @@ export function mountJourneyZipper(
     if (signal.aborted || blobs.has(frame) || failed.has(frame) || downloading.has(frame)) return;
     downloading.add(frame);
     try {
-      const name = String(frame).padStart(3, "0");
+      const name = String(frame * stride).padStart(3, "0");
       const response = await fetch(`/journey-ashform/zip-${size}/${name}.webp`, { signal, priority });
       if (!response.ok) throw new Error("Missing zipper frame");
       blobs.set(frame, await response.blob());
@@ -200,7 +205,7 @@ export function mountJourneyZipper(
       attempts.set(frame, tries);
       if (signal.aborted) return;
       if (tries >= 3) failed.add(frame);
-      else window.setTimeout(() => { if (!lifetime.signal.aborted) void download(frame, lifetime.signal, "auto").then(queueDecode); }, 700 * tries);
+      else window.setTimeout(() => { if (!lifetime.signal.aborted) void download(frame, lifetime.signal, priority).then(queueDecode); }, 700 * tries);
     } finally {
       downloading.delete(frame);
     }
@@ -252,7 +257,7 @@ export function mountJourneyZipper(
 
   /** Fill the compressed cache on idle turns, prioritizing the current window. */
   function queueFetch() {
-    if (!warmed || reduced || fetching || cancelFetch || lifetime.signal.aborted || document.hidden) return;
+    if (!backgroundReady || reduced || fetching || cancelFetch || lifetime.signal.aborted || document.hidden) return;
     if (connection?.saveData && !visible) return;
     cancelFetch = journeyIdle(async () => {
       cancelFetch = undefined;
@@ -262,11 +267,12 @@ export function mountJourneyZipper(
       const order = decodeOrder();
       if (!saving) {
         const rest = new Set(order);
-        for (let frame = WARM_FRAMES; frame < FRAMES; frame++) {
+        for (let frame = WARM_FRAMES; frame < frameCount; frame++) {
           if (!rest.has(frame)) order.push(frame);
         }
       }
-      const batch = order.filter(frame => !blobs.has(frame) && !failed.has(frame)).slice(0, DOWNLOAD_BATCH);
+      const batch = order.filter(frame => !blobs.has(frame) && !failed.has(frame) && !downloading.has(frame))
+        .slice(0, DOWNLOAD_BATCH);
       if (!batch.length) return;
       fetching = true;
       const signal = saving ? lifetime.signal : background.signal;
@@ -291,7 +297,43 @@ export function mountJourneyZipper(
     host.dataset.running = String(visible && !document.hidden);
     wake();
   });
-  observer.observe(host.closest(".journey")!);
+  observer.observe(section);
+
+  /** Release the remaining frames after the opening and the first proximity or timeout signal. */
+  function allowBackground() {
+    backgroundReady = true;
+    clearTimeout(backgroundTimer);
+    proximity?.disconnect();
+    queueFetch();
+  }
+
+  /** The hidden tour must never count as visitor proximity. */
+  function opening() {
+    const phase = document.documentElement.dataset.intro;
+    return phase === "running" || phase === "exiting";
+  }
+
+  let proximity: IntersectionObserver | undefined;
+  /** Sample the section distance in viewport heights after opening or resizing. */
+  function observeProximity() {
+    if (!backgroundTimer || backgroundReady) return;
+    proximity?.disconnect();
+    proximity = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !opening()) allowBackground();
+    }, { rootMargin: `${window.innerHeight * 3}px 0px` });
+    proximity.observe(section);
+  }
+  window.addEventListener("resize", observeProximity);
+
+  /** Start the timeout at the end of the opening and resample the actual scroll position. */
+  function checkOpening() {
+    if (!warmStarted || reduced || backgroundReady || opening() || backgroundTimer) return;
+    backgroundTimer = window.setTimeout(allowBackground, 4000);
+    observeProximity();
+  }
+
+  const intro = new MutationObserver(checkOpening);
+  intro.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] });
   /** Keep visibility diagnostics current and wake an interrupted idle queue. */
   function visibility() {
     host.dataset.running = String(visible && !document.hidden);
@@ -303,7 +345,9 @@ export function mountJourneyZipper(
   return {
     /** Fetch the opening run during the loader and prime the first paint. */
     async warm() {
-      const first = reduced ? [LAST] : Array.from({ length: WARM_FRAMES }, (_, frame) => frame);
+      warmStarted = true;
+      checkOpening();
+      const first = reduced ? [last] : Array.from({ length: WARM_FRAMES }, (_, frame) => frame);
       await Promise.all(first.map(async (frame, offset) => {
         await download(frame, lifetime.signal, "auto");
         if (offset < 2) {
@@ -316,7 +360,7 @@ export function mountJourneyZipper(
     },
     /** Update the destination without decoding or drawing in the scroll callback. */
     seek(progress: number) {
-      target = progress * LAST;
+      target = progress * last;
       if (!visible && shown < 0) requested = index = target;
       const nextDirection = target < index ? -1 : 1;
       if (direction !== nextDirection) {
@@ -339,6 +383,10 @@ export function mountJourneyZipper(
       cancelFetch?.();
       cancelAnimationFrame(raf);
       observer.disconnect();
+      intro.disconnect();
+      window.removeEventListener("resize", observeProximity);
+      proximity?.disconnect();
+      clearTimeout(backgroundTimer);
       document.removeEventListener("visibilitychange", visibility);
       connection?.removeEventListener("change", wake);
       images.forEach(image => image.close());

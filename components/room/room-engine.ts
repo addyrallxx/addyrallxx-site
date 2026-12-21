@@ -1469,6 +1469,8 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
       const material = (object as THREE.Mesh).material;
       return (Array.isArray(material) ? material : [material]).flatMap(materialTextures);
     }));
+    // The shader only holds two of the iPad screens at a time; the third would otherwise decode on its first cross-fade.
+    ipadTexs.forEach(texture => textures.add(texture));
     let queriedAnisotropy = false;
     // Query the anisotropy limit before the large backdrop strips queue GPU work.
     const uploadOrder = [...textures].sort((a, b) => b.anisotropy - a.anisotropy);

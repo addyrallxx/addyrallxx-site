@@ -39,6 +39,32 @@
     transform: rotate(225deg);
   }
 
+  @media (max-width: 719px) {
+    .questions-section {
+      padding-top: 88px;
+      padding-bottom: 88px;
+      scroll-margin-top: 88px;
+    }
+
+    .questions-section .question {
+      padding-block: 16px;
+    }
+
+    .questions-section .question summary {
+      font-size: 18px;
+      line-height: 1.35;
+      min-height: 44px;
+    }
+
+    .questions-section .question p {
+      margin-top: 16px;
+      margin-bottom: 0;
+      font-size: 17px;
+      line-height: 1.5;
+      max-width: 36ch;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .questions-section .question {
       will-change: auto;

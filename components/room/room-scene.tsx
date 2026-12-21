@@ -118,8 +118,9 @@ export function RoomScene({ children }: { children?: ReactNode }) {
       schedule();
     }, { rootMargin: "50% 0px" });
     io.observe(el);
-    // The desktop, lighting panel and flipbook all load behind the opening, never under a scroll.
-    const cancelWarm = onWarm(() => { setNbMounted(true); return Promise.all([loadRoomOS(), loadPcMenu()]); });
+    // The desktop, lighting panel and flipbook all load behind the opening, never under a scroll. On phones the flipbook's
+    // 27 pages wait for a tap: the camera dive is long enough to fetch the first one, and the cover holds until then.
+    const cancelWarm = onWarm(() => { if (!small.matches) setNbMounted(true); return Promise.all([loadRoomOS(), loadPcMenu()]); });
     const onFail = () => setFailed(true);
     window.addEventListener("room:failed", onFail);
     document.addEventListener("visibilitychange", schedule);

@@ -77,10 +77,14 @@
     min-height: 44px;
     color: #F3F4F2;
     text-decoration: none;
-    transition: color 240ms var(--ease-out);
+    touch-action: manipulation;
+    transition: color 240ms var(--ease-out), transform 140ms var(--ease-out);
   }
 
-  .rich-footer-link:hover,
+  .rich-footer-link:active {
+    transform: scale(0.97);
+  }
+
   .rich-footer-link:focus-visible {
     color: #DF855D;
   }
@@ -92,7 +96,6 @@
     transition: transform 280ms var(--ease-out), color 240ms var(--ease-out);
   }
 
-  .rich-footer-link:hover .rich-footer-arrow,
   .rich-footer-link:focus-visible .rich-footer-arrow {
     color: #DF855D;
     transform: translate(3px, -2px);
@@ -156,13 +159,14 @@
     cursor: pointer;
     list-style: none;
     user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
   }
 
   .rich-footer-panel summary::-webkit-details-marker {
     display: none;
   }
 
-  .rich-footer-panel summary:hover,
   .rich-footer-panel summary:focus-visible {
     color: #DF855D;
   }
@@ -284,12 +288,29 @@
     padding: 0;
     text-decoration: underline;
     text-underline-offset: 4px;
-    transition: color 240ms var(--ease-out);
+    touch-action: manipulation;
+    transition: color 240ms var(--ease-out), transform 140ms var(--ease-out);
   }
 
-  .rich-footer-top-btn:hover,
+  .rich-footer-top-btn:active {
+    transform: scale(0.97);
+  }
+
   .rich-footer-top-btn:focus-visible {
     color: #DF855D;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .rich-footer-link:hover,
+    .rich-footer-panel summary:hover,
+    .rich-footer-top-btn:hover {
+      color: #DF855D;
+    }
+
+    .rich-footer-link:hover .rich-footer-arrow {
+      color: #DF855D;
+      transform: translate(3px, -2px);
+    }
   }
 
   .rich-footer a:focus-visible,
@@ -311,6 +332,37 @@
     .rich-footer-col--nav,
     .rich-footer-col--connect,
     .rich-footer-col--time { grid-column: 1 / 13; }
+  }
+
+  @media (max-width: 719px) {
+    .rich-footer {
+      padding: 88px 20px calc(32px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .rich-footer--standalone {
+      margin-top: 56px;
+      padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .rich-footer-list {
+      gap: 8px;
+    }
+
+    .rich-footer-heading,
+    .rich-footer-availability,
+    .rich-footer-credit-meta,
+    .rich-footer-credit-note,
+    .rich-footer-bottom {
+      font-size: 14px;
+    }
+
+    .rich-footer-panel-body {
+      font-size: 15px;
+    }
+
+    .rich-footer-panel-body p {
+      max-width: 36ch;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

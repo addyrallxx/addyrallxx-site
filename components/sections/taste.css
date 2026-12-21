@@ -84,8 +84,33 @@
   }
 
   @media (max-width: 719px) {
+    .taste {
+      padding-top: 88px;
+      padding-bottom: 88px;
+      scroll-margin-top: 88px;
+    }
+
+    .taste .section-heading {
+      font-size: clamp(40px, 11.5vw, 56px);
+      line-height: 1.02;
+      margin-bottom: 16px;
+      overflow-wrap: normal;
+      word-break: normal;
+      hyphens: none;
+    }
+
+    .taste-band {
+      padding-top: 16px;
+    }
+
     .taste-body {
-      font-size: 18px;
+      font-size: 17px;
+      line-height: 1.5;
+      max-width: 36ch;
+    }
+
+    .taste-measure > span {
+      font-size: 14px;
     }
   }
 }

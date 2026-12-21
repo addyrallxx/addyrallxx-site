@@ -42,6 +42,11 @@ const LIVE_WIDTH = 1600;
 const LIVE_HEIGHT = 1000;
 const LIVE_TIMEOUT_MS = 4000;
 const PHONE_QUERY = "(max-width: 767px)";
+// Match the actual player widths, including the double-phone and split layouts.
+const MAIN_SIZES = "(max-width: 767px) calc(100vw - 40px), min(100vw - 40px, 920px)";
+const HANDLED_DECK_SIZES = "(max-width: 767px) calc(79vw - 42px), 710px";
+const HANDLED_PHONE_SIZES = "(max-width: 767px) calc(21vw - 16px), 180px";
+const FITTRACK_PHONE_SIZES = "(max-width: 767px) calc(30vw - 8px), 224px";
 
 // External project URLs; puzzled, totaltex-ops and meridian stay on /work/<slug>.
 const EXTERNAL_LINKS: Record<string, string> = {
@@ -55,11 +60,14 @@ type VideoSlot = "main" | "phone" | "phoneAlt";
 type VideoHandle = {
   el: HTMLVideoElement;
   setPosterHidden: (hidden: boolean) => void;
+  desktop: string;
+  small: string;
 };
 type VideoEntry = {
   main?: VideoHandle | null;
   phone?: VideoHandle | null;
   phoneAlt?: VideoHandle | null;
+  shared?: { controller: AbortController; url?: string };
 };
 
 // SSR-safe media query hook for phone layout (<768px).
@@ -126,7 +134,7 @@ function rewindEntry(entry: VideoEntry | undefined) {
     const { el, setPosterHidden } = h;
     el.pause();
     const seekZero = () => {
-      if (el.currentTime <= 0.02) return;
+      if (el.currentTime === 0) return;
       setPosterHidden(false);
       el.addEventListener("seeked", () => {
         if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
@@ -139,71 +147,66 @@ function rewindEntry(entry: VideoEntry | undefined) {
         // Ignore seek errors if media is not yet seekable.
       }
     };
-    if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
-      seekZero();
-    } else {
-      el.addEventListener("loadedmetadata", seekZero, { once: true });
-    }
+    if (el.readyState >= HTMLMediaElement.HAVE_METADATA) seekZero();
   }
 }
 
-/** Upgrade preload to "auto" monotonically without calling load() on an already-loaded video. */
-function upgradePreload(entry: VideoEntry | undefined) {
-  for (const h of getHandles(entry)) {
-    if (h.el.preload !== "auto") {
-      h.el.preload = "auto";
-    }
-  }
+/** Block speculative media while the opening tour visits offscreen sections. */
+function opening() {
+  const phase = document.documentElement.dataset.intro;
+  return phase === "running" || phase === "exiting";
 }
 
-/** Fetch metadata and decode frame 0 at warm time so no source attaches during scroll. */
-function warmHandle(handle: VideoHandle): Promise<void> {
-  const { el, setPosterHidden } = handle;
-  el.muted = true;
-  el.defaultMuted = true;
-  el.playsInline = true;
+/** Attach a source once, after the slide becomes eligible to buffer. */
+function attachVideo(handle: VideoHandle, src: string) {
+  if (handle.el.hasAttribute("src")) return;
+  handle.el.preload = "auto";
+  handle.el.src = src;
+}
 
+/** FitTrack uses one complete fetch and two independently seekable local players. */
+function loadEntry(entry: VideoEntry | undefined, phone: boolean, mainOnly = false) {
+  if (!entry) return;
+  const resource = (handle: VideoHandle) => phone ? handle.small : handle.desktop;
+  if (entry.main) attachVideo(entry.main, resource(entry.main));
+  if (mainOnly || !entry.phone) return;
+  if (!entry.phoneAlt) {
+    attachVideo(entry.phone, resource(entry.phone));
+    return;
+  }
+  if (entry.shared) return;
+
+  const controller = new AbortController();
+  const shared: NonNullable<VideoEntry["shared"]> = { controller };
+  entry.shared = shared;
+  void fetch(resource(entry.phone), { signal: controller.signal }).then(response => {
+    if (!response.ok) throw new Error("FitTrack video request failed");
+    return response.blob();
+  }).then(blob => {
+    if (controller.signal.aborted) return;
+    shared.url = URL.createObjectURL(blob);
+    for (const handle of getHandles(entry)) attachVideo(handle, shared.url);
+  }).catch(() => {
+    if (entry.shared === shared) delete entry.shared;
+    // Keep both posters visible. A later approach can retry the shared request.
+  });
+}
+
+/** Give the two opening clips a bounded chance to decode frame zero. */
+function warmHandle({ el, setPosterHidden }: VideoHandle): Promise<void> {
   return new Promise(resolve => {
-    let done = false;
     const finish = () => {
-      if (done) return;
-      done = true;
-      window.clearTimeout(timer);
+      clearTimeout(timer);
+      el.removeEventListener("loadeddata", finish);
+      el.removeEventListener("error", finish);
+      if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !el.seeking) setPosterHidden(true);
       resolve();
     };
     const timer = window.setTimeout(finish, WARM_TIMEOUT_MS);
-
-    const onMeta = () => {
-      if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && el.currentTime <= 0.02) {
-        setPosterHidden(true);
-        finish();
-        return;
-      }
-      el.addEventListener("seeked", () => {
-        if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-          setPosterHidden(true);
-        }
-        finish();
-      }, { once: true });
-      el.addEventListener("loadeddata", () => {
-        if (!el.seeking && el.currentTime <= 0.02) {
-          setPosterHidden(true);
-          finish();
-        }
-      }, { once: true });
-      try {
-        el.currentTime = 0;
-      } catch {
-        finish();
-      }
-    };
-
-    if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
-      onMeta();
-    } else {
-      el.addEventListener("loadedmetadata", onMeta, { once: true });
-      el.addEventListener("error", finish, { once: true });
-      el.load();
+    if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) finish();
+    else {
+      el.addEventListener("loadeddata", finish);
+      el.addEventListener("error", finish);
     }
   });
 }
@@ -225,12 +228,12 @@ function DiagonalArrow() {
 
 type VideoLayerProps = {
   slot: VideoSlot;
-  mp4?: string;
-  webm?: string;
+  desktop: string;
+  small: string;
   poster: string;
+  sizes?: string;
   label: string;
   reduced: boolean;
-  initialPreload: "auto" | "metadata";
   playing: boolean;
   className: string;
   registerVideo: (index: number, slot: VideoSlot, handle: VideoHandle | null) => void;
@@ -238,17 +241,17 @@ type VideoLayerProps = {
 };
 
 /**
- * Muted looping video with sources attached on mount (never mid-scroll).
+ * Muted looping video whose source is attached only when its slide is eligible.
  * Keeps a poster overlay until frame 0 / playback is confirmed via ref (no per-frame React state).
  */
 function VideoLayer({
   slot,
-  mp4,
-  webm,
+  desktop,
+  small,
   poster,
+  sizes = MAIN_SIZES,
   label,
   reduced,
-  initialPreload,
   playing,
   className,
   registerVideo,
@@ -270,12 +273,12 @@ function VideoLayer({
         el.muted = true;
         el.defaultMuted = true;
         el.playsInline = true;
-        registerVideo(index, slot, { el, setPosterHidden });
+        registerVideo(index, slot, { el, setPosterHidden, desktop, small });
       } else {
         registerVideo(index, slot, null);
       }
     },
-    [index, slot, registerVideo, setPosterHidden]
+    [index, slot, registerVideo, setPosterHidden, desktop, small]
   );
 
   // Start playback once active and seeked to frame 0; pause immediately when leaving.
@@ -315,6 +318,8 @@ function VideoLayer({
     // Wait for any in-flight seek to frame 0 before starting playback.
     if (el.seeking) {
       el.addEventListener("seeked", start, { once: true });
+    } else if (el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      el.addEventListener("loadeddata", start, { once: true });
     } else {
       start();
     }
@@ -322,6 +327,7 @@ function VideoLayer({
     return () => {
       cancelled = true;
       el.removeEventListener("seeked", start);
+      el.removeEventListener("loadeddata", start);
       if (frameCb && "cancelVideoFrameCallback" in el) el.cancelVideoFrameCallback(frameCb);
     };
   }, [playing, reduced, setPosterHidden]);
@@ -336,12 +342,10 @@ function VideoLayer({
         playsInline
         loop
         controls={reduced}
-        preload={reduced ? "metadata" : initialPreload}
+        preload="none"
         aria-label={label}
-      >
-        {webm && <source src={webm} type="video/webm" />}
-        {mp4 && <source src={mp4} type="video/mp4" />}
-      </video>
+        onPlaying={reduced ? () => setPosterHidden(true) : undefined}
+      />
       {/* Poster overlay: stays until frame 0 or playback is confirmed, then crossfades out (180 ms). */}
       <Image
         ref={posterRef}
@@ -349,7 +353,7 @@ function VideoLayer({
         src={poster}
         alt=""
         fill
-        sizes={slot === "main" ? "(max-width: 767px) 96vw, 920px" : "(max-width: 767px) 33vw, 260px"}
+        sizes={sizes}
         quality={90}
         data-hidden="false"
       />
@@ -360,10 +364,9 @@ function VideoLayer({
 type LiveSiteFrameProps = {
   src: string;
   label: string;
-  fallbackMp4?: string;
-  fallbackWebm?: string;
+  fallback?: string;
+  small?: string;
   poster: string;
-  initialPreload: "auto" | "metadata";
   playing: boolean;
   reloadKey: number;
   reduced: boolean;
@@ -376,10 +379,9 @@ type LiveSiteFrameProps = {
 function LiveSiteFrame({
   src,
   label,
-  fallbackMp4,
-  fallbackWebm,
+  fallback,
+  small,
   poster,
-  initialPreload,
   playing,
   reloadKey,
   reduced,
@@ -423,15 +425,14 @@ function LiveSiteFrame({
 
   return (
     <div ref={boxRef} className="wc-live-wrap">
-      {showFallback && (fallbackMp4 || fallbackWebm) ? (
+      {showFallback && fallback ? (
         <VideoLayer
           slot="main"
-          mp4={fallbackMp4}
-          webm={fallbackWebm}
+          desktop={fallback}
+          small={small ?? fallback}
           poster={poster}
           label={label}
           reduced={reduced}
-          initialPreload={initialPreload}
           playing={playing}
           className="wc-media-asset"
           registerVideo={registerVideo}
@@ -444,7 +445,7 @@ function LiveSiteFrame({
           alt={label}
           fill
           quality={90}
-          sizes="(max-width: 767px) 100vw, 920px"
+          sizes={MAIN_SIZES}
           loading="eager"
         />
       )}
@@ -479,14 +480,13 @@ type SlideMediaProps = {
   isPhone: boolean;
   isActive: boolean;
   isPlaying: boolean;
-  initialPreload: "auto" | "metadata";
   reloadKey: number;
   registerVideo: (index: number, slot: VideoSlot, handle: VideoHandle | null) => void;
   index: number;
 };
 
 /** Renders the media player (standalone video, live iframe, slides, or poster) plus phone layouts. */
-function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initialPreload, reloadKey, registerVideo, index }: SlideMediaProps) {
+function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, reloadKey, registerVideo, index }: SlideMediaProps) {
   const displayName = item.shortName ?? item.name;
   const isContainVideo = item.slug === "totaltex-web";
 
@@ -499,12 +499,12 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
             <div className="wc-phone-screen">
               <VideoLayer
                 slot="phone"
-                mp4={media.phone.mp4}
-                webm={media.phone.webm}
+                desktop={media.phone.webm ?? media.phone.mp4}
+                small={media.phone.small}
                 poster={media.phone.poster}
+                sizes={FITTRACK_PHONE_SIZES}
                 label={`${displayName} on Galaxy S26 Ultra`}
                 reduced={reduced}
-                initialPreload={initialPreload}
                 playing={isPlaying}
                 className="wc-phone-video"
                 registerVideo={registerVideo}
@@ -521,12 +521,12 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
             <div className="wc-iphone-screen">
               <VideoLayer
                 slot="phoneAlt"
-                mp4={media.phone.mp4}
-                webm={media.phone.webm}
+                desktop={media.phone.webm ?? media.phone.mp4}
+                small={media.phone.small}
                 poster={media.phone.poster}
+                sizes={FITTRACK_PHONE_SIZES}
                 label={`${displayName} on iPhone 18 Pro Max`}
                 reduced={reduced}
-                initialPreload={initialPreload}
                 playing={isPlaying}
                 className="wc-phone-video"
                 registerVideo={registerVideo}
@@ -548,10 +548,9 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
       <LiveSiteFrame
         src={media.src}
         label={displayName}
-        fallbackMp4={media.mp4}
-        fallbackWebm={media.webm}
+        fallback={media.webm ?? media.mp4}
+        small={media.small}
         poster={media.poster}
-        initialPreload={initialPreload}
         playing={isPlaying}
         reloadKey={reloadKey}
         reduced={reduced}
@@ -570,16 +569,17 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
       />
     );
   } else if (media.mp4 || media.webm) {
+    const desktop = media.webm ?? media.mp4!;
     // Puzzled and all other video projects render as standalone videos without a play cursor or button overlay.
     inner = (
       <VideoLayer
         slot="main"
-        mp4={media.mp4}
-        webm={media.webm}
+        desktop={desktop}
+        small={media.small ?? desktop}
         poster={item.slug === "handled" ? handledProduct.src : media.poster}
+        sizes={item.slug === "handled" ? HANDLED_DECK_SIZES : undefined}
         label={displayName}
         reduced={reduced}
-        initialPreload={initialPreload}
         playing={isPlaying}
         className={isContainVideo ? "wc-media-asset wc-media-contain" : "wc-media-asset"}
         registerVideo={registerVideo}
@@ -594,7 +594,7 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
         alt={displayName}
         fill
         quality={90}
-        sizes="(max-width: 767px) 100vw, 920px"
+        sizes={MAIN_SIZES}
         loading="eager"
       />
     );
@@ -611,12 +611,12 @@ function SlideMedia({ item, media, reduced, isPhone, isActive, isPlaying, initia
               <div className="wc-handled-phone-media">
                 <VideoLayer
                   slot="phone"
-                  mp4={media.phone.mp4}
-                  webm={media.phone.webm}
+                  desktop={media.phone.webm ?? media.phone.mp4}
+                  small={media.phone.small}
                   poster={media.phone.poster}
+                  sizes={HANDLED_PHONE_SIZES}
                   label={`${displayName} mobile`}
                   reduced={reduced}
-                  initialPreload={initialPreload}
                   playing={isPlaying}
                   className="wc-phone-video"
                   registerVideo={registerVideo}
@@ -660,12 +660,18 @@ export function WorkCarousel() {
     const entry = videoRefs.current[index] ?? {};
     entry[slot] = handle;
     videoRefs.current[index] = entry;
+    if (entry.shared && !entry.phone && !entry.phoneAlt) {
+      entry.shared.controller.abort();
+      if (entry.shared.url) URL.revokeObjectURL(entry.shared.url);
+      delete entry.shared;
+    }
   }, []);
 
-  // Update playing slide at threshold boundaries only; pauses outgoing videos immediately.
+  // A phone slide can regain playback while still intersecting, so rewind at the handover too.
   const syncPlayback = useCallback((nextPlaying: number) => {
     if (playingRef.current === nextPlaying) return;
     pauseEntry(videoRefs.current[playingRef.current]);
+    rewindEntry(videoRefs.current[nextPlaying]);
     playingRef.current = nextPlaying;
     setPlaying(nextPlaying);
   }, []);
@@ -701,11 +707,6 @@ export function WorkCarousel() {
 
   // Create the ScrollTrigger pin and decode first frames inside onWarm() on mount, never on scroll.
   useEffect(() => {
-    if (reduced) {
-      syncPlayback(-1);
-      return;
-    }
-
     const root = rootRef.current;
     const stage = stageRef.current;
     if (!root || !stage) return;
@@ -719,7 +720,7 @@ export function WorkCarousel() {
       mm = gsap.matchMedia();
 
       // Desktop (>=768px): pinned stage with transform-scaled expanding window transition.
-      mm.add("(min-width: 768px)", () => {
+      if (!reduced) mm.add("(min-width: 768px)", () => {
         const slides = slideRefs.current.filter((s): s is HTMLElement => s !== null);
         const counters = counterRefs.current;
         if (!slides.length) return;
@@ -893,13 +894,14 @@ export function WorkCarousel() {
             activeRef.current = nextActive;
             setActive(nextActive);
             bumpLiveIfNeeded(nextActive);
-            // Upgrade preload one slide ahead and behind while scrolling.
-            upgradePreload(videoRefs.current[nextActive]);
-            upgradePreload(videoRefs.current[nextActive + 1]);
-            upgradePreload(videoRefs.current[nextActive - 1]);
           }
 
-          syncPlayback(isActive && !document.hidden ? nextPlaying : -1);
+          if (isActive && !opening()) {
+            loadEntry(videoRefs.current[nextActive], false);
+            loadEntry(videoRefs.current[nextActive + 1], false);
+            loadEntry(videoRefs.current[nextActive - 1], false);
+          }
+          syncPlayback(isActive && !document.hidden && !opening() ? nextPlaying : -1);
         };
 
         tl.eventCallback("onUpdate", onScrollUpdate);
@@ -922,8 +924,11 @@ export function WorkCarousel() {
           }
         };
         document.addEventListener("visibilitychange", onVisibility);
+        const intro = new MutationObserver(onScrollUpdate);
+        intro.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] });
 
         return () => {
+          intro.disconnect();
           window.removeEventListener("wheel", cancelRailJump);
           window.removeEventListener("touchstart", cancelRailJump);
           document.removeEventListener("visibilitychange", onVisibility);
@@ -941,7 +946,7 @@ export function WorkCarousel() {
       });
 
       // Phone (<768px): vertical sequence, no pin, rewind on exit/entry.
-      mm.add("(max-width: 767px)", () => {
+      mm.add(reduced ? "all" : PHONE_QUERY, () => {
         const slides = slideRefs.current.filter((s): s is HTMLElement => s !== null);
         const media = slides.map(slide => slide.querySelector<HTMLElement>(".wc-media")!);
         const visibleMedia = new Set<number>();
@@ -953,7 +958,6 @@ export function WorkCarousel() {
             if (entry.intersectionRatio >= 0.5) {
               if (!visibleMedia.has(idx)) {
                 rewindEntry(videoRefs.current[idx]);
-                upgradePreload(videoRefs.current[idx + 1]);
               }
               visibleMedia.add(idx);
             } else {
@@ -969,36 +973,62 @@ export function WorkCarousel() {
             setActive(idx);
             bumpLiveIfNeeded(idx);
           }
-          syncPlayback(document.hidden ? -1 : idx);
+          syncPlayback(document.hidden || opening() || reduced ? -1 : idx);
         }, { threshold: [0, 0.5] });
 
-        media.forEach(element => io.observe(element));
-        const onVisibility = () => {
-          if (document.hidden) syncPlayback(-1);
-          else media.forEach(element => { io.unobserve(element); io.observe(element); });
+        /** Set the preload margin in viewport heights; observer percentages use width. */
+        const observeNear = () => {
+          near?.disconnect();
+          near = new IntersectionObserver(entries => {
+            if (opening()) return;
+            const phone = getPhoneSnapshot();
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              loadEntry(videoRefs.current[media.indexOf(entry.target as HTMLElement)], phone);
+            }
+          }, { rootMargin: `${window.innerHeight * 1.5}px 0px` });
+          media.forEach(element => near.observe(element));
         };
+        let near: IntersectionObserver;
+        observeNear();
+        window.addEventListener("resize", observeNear);
+        media.forEach(element => io.observe(element));
+        // Resample current positions instead of using intersections from the hidden tour.
+        const onVisibility = () => {
+          if (document.hidden || opening()) syncPlayback(-1);
+          else {
+            media.forEach(element => {
+              io.unobserve(element);
+              io.observe(element);
+            });
+            observeNear();
+          }
+        };
+        const intro = new MutationObserver(onVisibility);
+        intro.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] });
         document.addEventListener("visibilitychange", onVisibility);
 
         return () => {
           document.removeEventListener("visibilitychange", onVisibility);
+          intro.disconnect();
           io.disconnect();
+          window.removeEventListener("resize", observeNear);
+          near.disconnect();
           videoRefs.current.forEach(entry => pauseEntry(entry));
         };
       });
     };
 
-    // Warm task: creates the pin and decodes frame 0 of all seven slides' videos before scroll begins.
+    // Build the pin during warm-up and prime just the first two desktop clips.
     const warm = async () => {
       if (disposed || warmed) return;
       warmed = true;
       setupChoreography();
-      const tasks: Promise<void>[] = [];
-      for (let i = 0; i < COUNT; i++) {
-        for (const handle of getHandles(videoRefs.current[i])) {
-          tasks.push(warmHandle(handle));
-        }
-      }
-      await Promise.all(tasks);
+      if (reduced || getPhoneSnapshot()) return;
+      await Promise.all(videoRefs.current.slice(0, 2).map(entry => {
+        loadEntry(entry, false, true);
+        return entry.main && warmHandle(entry.main);
+      }));
     };
 
     const unregister = onWarm(warm);
@@ -1026,8 +1056,6 @@ export function WorkCarousel() {
           const media = WORK_MEDIA[item.slug];
           const externalHref = EXTERNAL_LINKS[item.slug];
           const displayName = item.shortName ?? item.name;
-          // First two projects preload="auto"; remaining projects start "metadata" and upgrade one ahead on scroll.
-          const initialPreload: "auto" | "metadata" = i <= 1 ? "auto" : "metadata";
 
           return (
             <article
@@ -1075,8 +1103,7 @@ export function WorkCarousel() {
                       isPhone={isPhone}
                       isActive={i === active}
                       isPlaying={i === playing}
-                      initialPreload={initialPreload}
-                      reloadKey={reloadKeys[i] ?? 0}
+                                  reloadKey={reloadKeys[i] ?? 0}
                       registerVideo={registerVideo}
                       index={i}
                     />

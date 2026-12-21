@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ROOM } from "@/lib/content";
 import {
   RGB_DEFAULT,
@@ -20,6 +20,19 @@ import {
 import "./pc-menu.css";
 
 const EXIT_MS = 260;
+
+type SheetDragSample = { y: number; t: number };
+
+/** Progressive rubber-band damping when pulling a bottom sheet upward past its open rest. */
+function rubberbandUp(overshoot: number, height: number): number {
+  const c = 0.22;
+  return (overshoot * height * c) / (height + c * Math.abs(overshoot));
+}
+
+/** Apple-style exponential velocity projection for swipe-down dismissal. */
+function projectSheetVelocity(vyPxPerSec: number, decel = 0.992): number {
+  return ((vyPxPerSec / 1000) * decel) / (1 - decel);
+}
 
 /** Build a seamless four-stop linear gradient like a diffused COB LED strip. */
 function cobGradient(colors: RgbState["colors"]): string {
@@ -83,6 +96,14 @@ export function PcMenu(p: {
   const pendingStateRef = useRef<RgbState | null>(null);
   const rafRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const sheetSpringRef = useRef<number | null>(null);
+  const sheetDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    active: boolean;
+    currentY: number;
+    samples: SheetDragSample[];
+  } | null>(null);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -131,8 +152,129 @@ export function PcMenu(p: {
     return () => {
       if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      if (sheetSpringRef.current !== null) window.cancelAnimationFrame(sheetSpringRef.current);
     };
   }, []);
+
+  /** Begin tracking a downward sheet drag on phones from the grab handle or header. */
+  function onSheetPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (window.innerWidth > 719) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button")) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (closing) return;
+
+    if (sheetSpringRef.current !== null) {
+      window.cancelAnimationFrame(sheetSpringRef.current);
+      sheetSpringRef.current = null;
+    }
+
+    sheetDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      active: false,
+      currentY: 0,
+      samples: [{ y: 0, t: performance.now() }],
+    };
+  }
+
+  /** Track the phone bottom sheet 1:1 with the finger using direct transform writes. */
+  function onSheetPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sheetDragRef.current;
+    const panel = panelRef.current;
+    if (!drag || !panel || drag.pointerId !== event.pointerId) return;
+
+    const rawDy = event.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.abs(rawDy) < 8) return;
+      drag.active = true;
+      panel.style.transition = "none";
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic pointer events may not carry a capturable pointer id.
+      }
+    }
+
+    const height = panel.clientHeight || window.innerHeight * 0.58;
+    const dy = rawDy < 0 ? rubberbandUp(rawDy, height) : rawDy;
+    drag.currentY = dy;
+    panel.style.transform = `translate3d(0, ${dy.toFixed(1)}px, 0)`;
+
+    const now = performance.now();
+    drag.samples.push({ y: dy, t: now });
+    while (drag.samples.length > 2 && now - drag.samples[0].t > 90) {
+      drag.samples.shift();
+    }
+  }
+
+  /** Hand off release velocity to dismiss the phone sheet or spring it back smoothly. */
+  function onSheetPointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = sheetDragRef.current;
+    const panel = panelRef.current;
+    if (!drag || !panel || drag.pointerId !== event.pointerId) return;
+    sheetDragRef.current = null;
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!drag.active) return;
+
+    let vy = 0;
+    if (drag.samples.length >= 2) {
+      const first = drag.samples[0];
+      const last = drag.samples[drag.samples.length - 1];
+      const dtMs = Math.max(8, last.t - first.t);
+      vy = Math.max(-2400, Math.min(3200, ((last.y - first.y) / dtMs) * 1000));
+    }
+
+    const height = panel.clientHeight || window.innerHeight * 0.58;
+    const projected = drag.currentY + projectSheetVelocity(vy, 0.992);
+    const shouldDismiss = projected > height * 0.28 || vy > 420;
+
+    if (shouldDismiss) {
+      setClosing(true);
+      const remaining = Math.max(1, height - drag.currentY);
+      const speed = Math.max(750, vy);
+      const duration = Math.max(130, Math.min(260, Math.round((remaining / speed) * 1000)));
+      const anim = panel.animate(
+        [
+          { transform: `translate3d(0, ${drag.currentY.toFixed(1)}px, 0)`, opacity: 1 },
+          { transform: `translate3d(0, ${height}px, 0)`, opacity: 0.92 },
+        ],
+        { duration, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
+      );
+      anim.onfinish = () => {
+        onCloseRef.current();
+      };
+      return;
+    }
+
+    let y = drag.currentY;
+    let v = vy;
+    let lastMs = performance.now();
+    const omega = (2 * Math.PI) / 0.34;
+    const stiffness = omega * omega;
+    const damping = 2 * omega;
+
+    const step = (nowMs: number) => {
+      const dt = Math.min(0.032, Math.max(0.001, (nowMs - lastMs) / 1000));
+      lastMs = nowMs;
+      const accel = -stiffness * y - damping * v;
+      v += accel * dt;
+      y += v * dt;
+
+      if (Math.abs(y) < 0.5 && Math.abs(v) < 8) {
+        sheetSpringRef.current = null;
+        panel.style.transform = "";
+        panel.style.transition = "";
+        return;
+      }
+      panel.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+      sheetSpringRef.current = window.requestAnimationFrame(step);
+    };
+    sheetSpringRef.current = window.requestAnimationFrame(step);
+  }
 
   // Close on Escape from anywhere while the panel is open.
   useEffect(() => {
@@ -242,45 +384,53 @@ export function PcMenu(p: {
       data-lenis-prevent-wheel
       data-lenis-prevent-touch
     >
-      <div className="pc-menu-handle" aria-hidden="true" />
+      <div
+        className="pc-menu-drag-zone"
+        onPointerDown={onSheetPointerDown}
+        onPointerMove={onSheetPointerMove}
+        onPointerUp={onSheetPointerEnd}
+        onPointerCancel={onSheetPointerEnd}
+      >
+        <div className="pc-menu-handle" aria-hidden="true" />
 
-      <header className="pc-menu-header">
-        <h2 id="pc-menu-title" className="pc-menu-title">
-          {ROOM.rgb.title}
-        </h2>
+        <header className="pc-menu-header">
+          <h2 id="pc-menu-title" className="pc-menu-title">
+            {ROOM.rgb.title}
+          </h2>
 
-        <div className="pc-menu-header-actions">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={state.on}
-            aria-label={ROOM.rgb.power}
-            className="pc-menu-power"
-            onClick={togglePower}
-          >
-            <span>{ROOM.rgb.power}</span>
-            <span className="pc-menu-switch-track" aria-hidden="true">
-              <span className="pc-menu-switch-thumb" />
-            </span>
-          </button>
+          <div className="pc-menu-header-actions">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={state.on}
+              aria-label={ROOM.rgb.power}
+              className="pc-menu-power"
+              onClick={togglePower}
+            >
+              <span>{ROOM.rgb.power}</span>
+              <span className="pc-menu-switch-track" aria-hidden="true">
+                <span className="pc-menu-switch-thumb" />
+              </span>
+            </button>
 
-          <button
-            type="button"
-            className="pc-menu-close"
-            aria-label={ROOM.close}
-            onClick={requestClose}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </header>
+            <button
+              type="button"
+              className="pc-menu-close"
+              aria-label={ROOM.close}
+              onClick={requestClose}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </header>
+      </div>
 
       <div
         className="pc-menu-scroll"
