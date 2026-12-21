@@ -106,13 +106,14 @@ export const SERVICES = {
 };
 
 // What runs alongside the degree. Ordered by hours, not prestige.
+// Rewritten 2026-12-21 from Adnan's words: he is Handled's founder and CEO, team of four.
 export const SIDE = {
   label: "Alongside school",
   items: [
-    { name: "Puzzled", line: "The dealership business I co-run with my roommate. Seven Alberta and BC dealerships at the peak, four active now." },
-    { name: "TotalTex", line: "My father's garment trims factory in Dhaka, about 250 people. I built its order system and I'm the named successor." },
-    { name: "Handled AI", line: "Our CPSC 598 capstone: a home services app for Calgary homeowners. I lead product and engineering on a team of three." },
-    { name: "The studio", line: "My orchestration centre, where Claude, Codex and Gemini work as one team and learn from every job." },
+    { id: "puzzled", name: "Puzzled", role: "Car dealerships, online", line: "I run it with my roommate. We take a dealership's inventory, turn every car into a clean listing and handle the leads that come back. Seven dealerships across Alberta and BC at the peak, four active now.", image: "/puzzled/poster.webp", href: "/work/puzzled" },
+    { id: "totaltex", name: "TotalTex", role: "The family factory", line: "My father's factory in Dhaka makes the thread, trims and packaging that go into clothes. About 250 people work there. I built the system its orders run on, and I'm the named successor.", image: "/totaltex/homepage-hero.webp", href: "/work/totaltex-ops" },
+    { id: "handled", name: "Handled AI", role: "My startup. Founder and CEO", line: "Something breaks at home. You send a photo, see a price range and book a licensed pro. I built it from scratch, and I still do the research, product, engineering, marketing, outreach and the books. There are four of us now.", image: "/handled/handled-home.webp", href: "/work/handled" },
+    { id: "studio", name: "The studio", role: "My orchestration centre", line: "One system that runs my whole workflow and every automation tool I use. Claude, Codex and Gemini plan, build and check each other's work. Every job leaves a lesson behind, so the next one starts better.", image: "/studio/composite.webp", href: "/work/meridian" },
   ],
 };
 
@@ -181,7 +182,7 @@ export const WORK: Project[] = [
     kind: "Home services app",
     year: "2026",
     line: "A photo in, a price range out, then a licensed Calgary plumber or heating pro booked.",
-    lead: "Our CPSC 598 capstone venture, built by a team of three. A homeowner sends a photo and a line of text, sees a price range, and picks one of three licensed pros. I lead the product and the engineering.",
+    lead: "My startup. I'm the founder and CEO, and there are four of us. A homeowner sends a photo and a line of text, sees a price range, and picks one of three licensed pros. I built it from scratch, from the research and the engineering to the marketing and the books.",
     does: [
       "Names the likely job and shows a price band. If the photo is not enough, it says so and offers a visit instead of guessing.",
       "Shows three licensed pros who can come, with the reason each was picked, then books one with a server-issued booking ID.",
@@ -344,43 +345,15 @@ export const METHOD = {
 
 export const INFO = {
   label: "Info",
-  bio: "I grew up in Dhaka and came to Calgary to study computer science. I graduate in April 2028. I co-founded Puzzled, which puts car dealerships' inventory online and handles the leads it brings in. In Dhaka, I'm the named successor at TotalTex, the trims factory my father built. I write the software both businesses run on, and I care how it looks. My other project is my E92, a 2008 BMW 335xi I've mostly built myself. I'm looking for a summer 2027 internship.",
+  bio: "I grew up in Dhaka and came to Calgary to study computer science. I started building companies on the way. I graduate in April 2028, and I'm looking for a summer 2027 internship before then.",
   year: "2028",
   yearLabel: "University of Calgary / April",
-  lists: [
-    {
-      label: "Now",
-      items: [
-        "Co-founder, Puzzled, Calgary, 2024 to present",
-        "Operations technology lead and named successor, TotalTex Industry Limited, Dhaka, 2026 to present",
-        "Product and engineering lead, Handled AI (CPSC 598 capstone), September 2026 to April 2027",
-        "Vice President of Operations, Bangladeshi Students' Society, University of Calgary",
-        "Looking for: summer 2027 internships",
-      ],
-    },
-    {
-      label: "Before",
-      items: [
-        "Specialty finance marketing and sales, a Calgary dealership, May to August 2024",
-        "Sales representative, Vector Marketing (CUTCO), May to December 2023",
-        "Sales and inventory manager, Prime Autos Calgary, October 2022 to February 2023",
-        "AMVIC-registered salesperson, earned at Prime Autos",
-      ],
-    },
-    {
-      label: "School",
-      items: [
-        "BSc Computer Science, Faculty of Science, University of Calgary, expected April 2028",
-        "Edexcel GCSE and International A Levels, Mastermind English Medium School, Dhaka, 2022",
-      ],
-    },
-    {
-      label: "Off the clock",
-      items: [
-        "A 2008 BMW 335xi, six speed manual, BMW Individual Bernina Grey, mostly built by me",
-        "A photography portfolio for my brother Sadman: 117 frames, full keyboard navigation",
-      ],
-    },
+  // One scene per chapter, in the order they happened (2026-12-21). No numbers, no bullet lists.
+  chapters: [
+    { id: "before", label: "Before", title: "I sold the cars first.", body: "Prime Autos in 2022, then a dealership's finance desk in 2024. I'm still an AMVIC-registered salesperson.", image: "/puzzled/poster.webp" },
+    { id: "school", label: "School", title: "Dhaka to the University of Calgary.", body: "A Levels at Mastermind in 2022, then a computer science degree. I also run operations for the Bangladeshi Students' Society.", image: "/journey-ashform/zip-1920/239.webp" },
+    { id: "now", label: "Now", title: "Two companies and a factory.", body: "Founder and CEO of Handled AI. Co-founder of Puzzled. Named successor at TotalTex.", image: "/studio/composite.webp" },
+    { id: "off", label: "Off the clock", title: "A 2008 BMW 335xi.", body: "Six speed manual, Bernina Grey, mostly built by me.", image: "/e92/profile.jpg" },
   ],
 };
 
@@ -489,6 +462,12 @@ export const ROOM = {
     notebook: { kicker: "TotalTex", title: "The 2027 notebook", body: "The company notebook, page by page: the products, the range and the brands we supply." },
     totaltex: { kicker: "TotalTex, Dhaka", title: "Thread, trims and packaging", body: "My family's garment trims factory in Dhaka. Its team runs on software I built, and I'm next in line to run it." },
     window: { kicker: "Outside", title: "Calgary, by way of Dhaka", body: "I grew up in Dhaka and came to Calgary to study. The rest of the story is further down." },
+  },
+  // The PC's lighting panel (components/room/pc-menu.tsx).
+  rgb: {
+    title: "Lighting", power: "Lights", presets: "Scene", mode: "Motion", colours: "Colours", speed: "Speed", brightness: "Brightness", fans: "Fan speed", parts: "Parts", reset: "Reset",
+    modes: { flow: "Flow", breathe: "Breathe", comet: "Comet", pulse: "Pulse", solid: "Solid" },
+    zones: { fans: "Fans", gpu: "Graphics card", ram: "Memory", strips: "Cables and strips", case: "Case edge" },
   },
   // Which WORK slug each project object opens.
   work: { puzzled: "puzzled", handled: "handled", fittrack: "fittrack", totaltex: "totaltex-ops" },

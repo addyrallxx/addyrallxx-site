@@ -15,5 +15,5 @@ import { KineticMarquee } from "@/components/ui/kinetic-marquee";
 import { Journey } from "@/components/sections/journey";
 
 export default function Home() {
-  return <main id="main"><HomeMotion /><Hero /><div id="work"><WorkCarousel /></div><KineticMarquee /><OtherThings /><Journey /><AlongsideSchool /><Taste /><Tools /><div id="services"><ServicesViewer /></div><Method /><Info /><KineticMarquee cities /><E92 /><Questions /><Contact /></main>;
+  return <main id="main"><HomeMotion /><Hero /><div id="work"><WorkCarousel /></div><KineticMarquee /><OtherThings /><Journey /><AlongsideSchool /><Taste /><Tools /><div id="services"><ServicesViewer /></div><Method /><Info /><E92 /><Questions /><Contact /></main>;
 }

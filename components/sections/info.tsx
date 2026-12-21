@@ -139,23 +139,11 @@ export function Info() {
             <span className="info-timeline" aria-hidden="true">
               <span className="info-timeline-progress" />
             </span>
-            {INFO.lists.map((list, i) => (
-              <div className="info-chapter" key={list.label}>
+            {INFO.chapters.map(chapter => (
+              <div className="info-chapter" key={chapter.id}>
                 <span className="info-node" aria-hidden="true" />
-                <h3 className="t-label">
-                  <span className="info-index" aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  {list.label}
-                </h3>
-                <ul>
-                  {list.items.map(item => (
-                    <li className="t-small info-row" key={item}>
-                      <span className="info-rule" aria-hidden="true" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+                <h3 className="t-title">{chapter.label}</h3>
+                <p className="t-body info-row">{chapter.title} {chapter.body}</p>
               </div>
             ))}
           </div>

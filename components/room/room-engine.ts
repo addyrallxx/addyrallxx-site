@@ -445,7 +445,7 @@ export async function createRoomEngine(o: EngineOpts): Promise<RoomEngine> {
   const monSx = mc.width / 1024, monSy = mc.height / 430;
   const mx = mc.getContext("2d")!;
   const MON_PROMPTS = [
-    "Show me how Puzzled grew to 20k users",
+    "Show me how Puzzled lists a car",
     "Walk through the TotalTex Ops platform",
     "Tell me about the Bernina Grey E92",
   ];
