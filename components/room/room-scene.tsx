@@ -37,6 +37,7 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const [lights, setLights] = useState(false);
   const [rgb, setRgb] = useState<RgbState>(RGB_DEFAULT);
   const [failed, setFailed] = useState(false);
+  const [late, setLate] = useState(false);
   const [epoch, setEpoch] = useState(0); // bumped when the GPU context is lost, to rebuild on a fresh canvas
   const [phone, setPhone] = useState(false);
   // Overlays are portalled to body so they sit above the site chrome (the hero is its own stacking context).
@@ -122,12 +123,16 @@ export function RoomScene({ children }: { children?: ReactNode }) {
     // 27 pages wait for a tap: the camera dive is long enough to fetch the first one, and the cover holds until then.
     const cancelWarm = onWarm(() => { if (!small.matches) setNbMounted(true); return Promise.all([loadRoomOS(), loadPcMenu()]); });
     const onFail = () => setFailed(true);
+    const onOpen = () => { if (!el.hasAttribute("data-ready")) setLate(true); };
+    window.addEventListener("intro:exit", onOpen);
+    // By nine seconds a normal connection has the room. If it does not, fetch the still now, while the opening still covers it.
+    const lateTimer = window.setTimeout(onOpen, 9000);
     window.addEventListener("room:failed", onFail);
     document.addEventListener("visibilitychange", schedule);
     return () => {
       disposed = true; life.abort(); clearTimeout(cardTimer.current); io.disconnect(); small.removeEventListener("change", syncPhone);
       document.removeEventListener("visibilitychange", schedule);
-      window.removeEventListener("room:failed", onFail);
+      window.removeEventListener("room:failed", onFail); window.removeEventListener("intro:exit", onOpen); clearTimeout(lateTimer);
       cancelAnimationFrame(paint); cancelWarm();
       trigger?.kill(); engine.current?.dispose(); engine.current = null;
     };
@@ -151,9 +156,13 @@ export function RoomScene({ children }: { children?: ReactNode }) {
   const pan = (f: "phone" | "phoneRight") => { engine.current?.panTo(f); setFrame(f); };
 
   return <div className="room-scene" ref={wrap} role="group" aria-label={ROOM.label} data-focus={focus ?? ""}>
-    {/* Only for browsers that cannot run the room at all. It never loads, and never shows, anywhere else. */}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {failed && <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} alt="" />}
+    {/* A still of this same room, for browsers that cannot run it and for connections too slow to have it ready when the
+        opening ends. It is never requested otherwise, and the live room dissolves in over it. */}
+    {(failed || late) && <picture>
+      <source media="(max-width: 719px)" srcSet="/room/poster-phone.webp" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="room-poster" src="/room/poster.webp" width={1600} height={1000} alt="" fetchPriority="high" />
+    </picture>}
     <canvas key={epoch} ref={canvas} className="room-canvas" />
     <div className="room-hotspots" role="group" aria-label={ROOM.label}>
       {ROOM_HOTSPOTS.map(h => <button key={h.id} type="button" className="room-hs" aria-label={roomLabel(h.id)}

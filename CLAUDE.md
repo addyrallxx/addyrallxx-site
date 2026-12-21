@@ -46,7 +46,7 @@ on dozens of elements per page and must not block paint.
 Copy lives in `lib/content.ts` and no component holds a user facing string
 of its own. Section components are in `components/sections/`. Two
 verification gates live in the repo: `npm run copy-gate` and
-`npm run verify`. See `NEXT-SESSION.md` for exactly what has shipped.
+`npm run verify <url>` (scripts/smooth-check.mjs). See `NEXT-SESSION.md` for exactly what has shipped.
 
 ## Hard constraints
 
@@ -333,6 +333,13 @@ system, built fresh.
 - **No glTF transmission materials in the room.** One small glass prop makes
   three.js render the whole scene twice a frame and compile every shader
   twice. Use clear-coated alpha glass. The engine converts strays on load.
+- **Never clip a playing video with border-radius.** Each new mix of rounded
+  clip, video, opacity and scale makes Chrome build a GPU program mid-scroll.
+  Paint the corners with a ring in the background colour (work-carousel.css).
+- **Never animate a variable font axis on scroll.** It re-lays out the text every
+  frame and took the skills section to 24 fps on a slowed phone.
+- **Check references before a delete, in a separate step.** A grep and a `git rm`
+  in one command removed an image /school still used.
 - **An unquoted `#id` in a shell command starts a comment** and silently drops
   every later argument. It hid the last four captures of a run twice.
 

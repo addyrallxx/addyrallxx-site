@@ -1,6 +1,29 @@
 # Portfolio rebuild handoff
 
-## 2026-12-21 07:05: overnight smoothness run (current; read this first)
+## 2026-12-21 08:20: round 2, weight, phones, cleanup (current; read this first)
+Live on main and level4. Goal and budgets: GOAL.md (rewritten). Lanes and rules: docs/OVERNIGHT-1221.md. Lane reports: assets-src/night-1221/.
+
+| Production build, cold profile | Before round 2 | Now | Budget |
+|---|---:|---:|---:|
+| Desktop download before the opening ends | 57.5 MB | 24 MB | 22 MB |
+| Phone download before the opening ends | 45.6 MB | 12 MB | 9 MB |
+| Room painted (desktop) | 9.2 s | about 4 to 5 s | |
+| Skills section, phone, 4x CPU slowdown | 24 fps | 46 fps | 60 fps |
+
+Live gate on 716757a: hero to Work worst frame 4.5 ms, p95 about 4.4 ms nearly everywhere, 2 of 32 checks over budget (single frames of 37 and 46 ms).
+
+What changed: clips load only when their slide is near and phones get their own encodes; zipper loads 24 frames first; Services clips play only on screen; rounded corners on Work videos are painted, not clipped (clips cost 40 to 100 ms of GPU program builds); the skills list no longer animates its font width on scroll; phones render the full room at 2x with 1024 and 2048 px textures and drop pixels only if they cannot hold 40 fps; a still of the room covers connections too slow for the 20 s limit. Phone layout system, menu sheet, lighting sheet, desktop overlay and inner pages reworked.
+
+Cleanup: 626 unused tracked files removed (all in git history). Raw models, the deck source and unique originals moved to assets-src (not in git).
+
+Open:
+1. Held by a machine guard, needs Adnan to run: `Remove-Item -Recurse -Force assets-src/blender/zv3, scratch-preview` (old red zipper frames, 443 MB, and scratch files).
+2. Phone download is 3 MB over budget, desktop 2 MB. The room models (6.25 MB) are the next target.
+3. Physical iPhone, Safari and a real Android are untested. Everything here is Chrome with touch emulation.
+4. Lighthouse not re-run.
+5. E92 donor model licences still to confirm.
+
+## 2026-12-21 07:05: overnight smoothness run
 On level4 and pushed: 6e62ec1 plus this docs commit. **main and production are NOT updated**: auto mode blocked the push to main, Adnan decides. To ship: `git push origin level4:main`, then run `node scripts/smooth-check.mjs https://addyrallxx-site.vercel.app`.
 Spec: docs/OVERNIGHT-1221.md. Gates: tsc clean, eslint 0 errors, copy-gate clean, build ok.
 
